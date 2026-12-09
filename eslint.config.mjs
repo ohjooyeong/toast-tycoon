@@ -47,6 +47,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // 로컬에 설치한 에이전트 스킬
+    ".claude/**",
   ]),
 ]);
 
