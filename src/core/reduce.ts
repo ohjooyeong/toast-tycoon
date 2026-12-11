@@ -5,15 +5,19 @@ import { randInt, seedRng } from "./rng";
 import {
   CELL_COUNT,
   COOK_TICKS,
-  ORDERS,
+  DEFAULT_DIFFICULTY,
+  ORDER_RULES,
   RUN_TICKS,
+  TIMING_TICKS,
   intervalAt,
   menuById,
   patienceAt,
   scoreFor,
+  streakBonusFor,
+  timingFor,
   unlockedMenus,
 } from "./rules";
-import type { CookState, GameEvent, GameState, Order, RejectReason, StepResult, Toast, Tool, Topping } from "./types";
+import type { CookState, Difficulty, GameEvent, GameState, Order, RejectReason, StepResult, Toast, Tool, Topping } from "./types";
 
 export function cookState(toast: Toast, tick: number): CookState {
   const elapsed = tick - toast.sideStartedAt;
@@ -23,9 +27,10 @@ export function cookState(toast: Toast, tick: number): CookState {
   return "raw";
 }
 
-export function createGame(seed: number): GameState {
+export function createGame(seed: number, difficulty: Difficulty = DEFAULT_DIFFICULTY): GameState {
   const initial: GameState = {
     seed: seed >>> 0,
+    difficulty,
     tick: 0,
     rng: seedRng(seed),
     over: false,
@@ -90,7 +95,8 @@ function settle(state: GameState, events: GameEvent[]): StepResult {
     }
   });
 
-  if (tick >= nextOrderAt && orders.length < ORDERS.maxOpen) {
+  // 열린 주문을 모두 내보냈으면 간격을 기다리지 않고 바로 다음 주문이 들어온다.
+  if ((tick >= nextOrderAt || orders.length === 0) && orders.length < ORDER_RULES[state.difficulty].maxOpen) {
     const menus = unlockedMenus(tick);
     const pick = randInt(rng, menus.length);
     rng = pick.state;
@@ -98,15 +104,32 @@ function settle(state: GameState, events: GameEvent[]): StepResult {
       id: nextOrderId,
       menuId: menus[pick.value].id,
       spawnedAt: tick,
-      expiresAt: tick + patienceAt(tick),
+      expiresAt: tick + patienceAt(tick, state.difficulty),
     };
     orders.push(order);
     events.push({ type: "ordered", order });
     nextOrderId += 1;
-    nextOrderAt = tick + intervalAt(tick);
+    nextOrderAt = tick + intervalAt(tick, state.difficulty);
   }
 
-  return { state: { ...state, orders, combo, missed, rng, nextOrderAt, nextOrderId }, events };
+  return autoPack({ ...state, orders, combo, missed, rng, nextOrderAt, nextOrderId }, events);
+}
+
+/**
+ * 소스까지 바르고 다 익은 토스트는 맞는 주문이 있으면 누르지 않아도 포장되어 나간다.
+ * 맞는 주문이 없으면 철판에 남는다. 나중에 맞는 주문이 오면 그때 나가고, 눌러서 치울 수도 있다.
+ */
+function autoPack(state: GameState, events: GameEvent[]): StepResult {
+  let current = state;
+  for (let cell = 0; cell < CELL_COUNT; cell++) {
+    const toast = current.cells[cell];
+    if (!toast || !toast.sauced || cookState(toast, current.tick) !== "done") continue;
+    if (!matchingOrder(current, toast)) continue;
+    const packed = pack({ ...current, cells: current.cells.map((value, index) => (index === cell ? null : value)) }, cell, toast);
+    current = packed.state;
+    events.push(...packed.events);
+  }
+  return { state: current, events };
 }
 
 /** 재료 버튼을 고른 채 철판 칸 하나를 누른 입력을 처리한다. */
@@ -129,7 +152,7 @@ export function act(state: GameState, cell: number, tool: Tool): StepResult {
 
   if (tool === "bread") {
     if (toast) return reject("occupied");
-    const placed: Toast = { side: 1, sideStartedAt: state.tick, toppings: [], sauced: false };
+    const placed: Toast = { side: 1, sideStartedAt: state.tick, toppings: [], sauced: false, timing: null, rushed: false };
     return { state: withCell(placed), events: [{ type: "placed", cell }] };
   }
 
@@ -140,10 +163,18 @@ export function act(state: GameState, cell: number, tool: Tool): StepResult {
     if (cooked === "burnt") {
       return { state: withCell(null), events: [{ type: "discarded", cell }] };
     }
-    if (cooked === "raw") return reject("not-ready");
+    const sinceDone = state.tick - toast.sideStartedAt - COOK_TICKS[toast.side].doneAt;
+    if (cooked === "raw") {
+      // 첫 면이 익기 한참 전에 누르면 성급했던 것으로 남는다. 마구 두드려서 좋은 판정을 얻지 못하게 한다.
+      if (toast.side === 1 && !toast.rushed && -sinceDone > TIMING_TICKS.earlyGrace) {
+        return { state: withCell({ ...toast, rushed: true }), events: [{ type: "rushed", cell }] };
+      }
+      return reject("not-ready");
+    }
     if (toast.side === 1) {
-      const flipped: Toast = { ...toast, side: 2, sideStartedAt: state.tick };
-      return { state: withCell(flipped), events: [{ type: "flipped", cell }] };
+      const timing = toast.rushed ? "late" : timingFor(sinceDone);
+      const flipped: Toast = { ...toast, side: 2, sideStartedAt: state.tick, timing };
+      return { state: withCell(flipped), events: [{ type: "flipped", cell, timing }] };
     }
     if (!toast.sauced) return reject("not-sauced");
     return pack(withCell(null), cell, toast);
@@ -154,7 +185,8 @@ export function act(state: GameState, cell: number, tool: Tool): StepResult {
   if (toast.sauced) return reject("sauced");
 
   if (tool === "sauce") {
-    return { state: withCell({ ...toast, sauced: true }), events: [{ type: "sauced", cell }] };
+    // 이미 다 익었으면 소스를 바르는 순간 바로 나간다.
+    return autoPack(withCell({ ...toast, sauced: true }), [{ type: "sauced", cell }]);
   }
 
   const topping: Topping = tool;
@@ -165,19 +197,25 @@ export function act(state: GameState, cell: number, tool: Tool): StepResult {
   };
 }
 
+/** 토핑이 같은 주문 중 가장 급한 것 */
+function matchingOrder(state: GameState, toast: Toast): Order | undefined {
+  return state.orders
+    .filter((order) => sameToppings(menuById(order.menuId).toppings, toast.toppings))
+    .sort((a, b) => a.expiresAt - b.expiresAt || a.id - b.id)[0];
+}
+
 /** 포장한다. 토핑이 같은 주문 중 가장 급한 것에 내보내고, 없으면 버려진다. */
 function pack(state: GameState, cell: number, toast: Toast): StepResult {
-  const matches = state.orders
-    .filter((order) => sameToppings(menuById(order.menuId).toppings, toast.toppings))
-    .sort((a, b) => a.expiresAt - b.expiresAt || a.id - b.id);
-  const order = matches[0];
+  const order = matchingOrder(state, toast);
 
   if (!order) {
     return { state: { ...state, combo: 0 }, events: [{ type: "wasted", cell }] };
   }
 
-  const gained = scoreFor(order.expiresAt - state.tick, order.expiresAt - order.spawnedAt, state.combo);
   const combo = state.combo + 1;
+  const bonus = streakBonusFor(combo);
+  const gained =
+    scoreFor(order.expiresAt - state.tick, order.expiresAt - order.spawnedAt, state.combo, toast.timing ?? "late") + bonus;
   return {
     state: {
       ...state,
@@ -187,7 +225,7 @@ function pack(state: GameState, cell: number, toast: Toast): StepResult {
       combo,
       maxCombo: Math.max(state.maxCombo, combo),
     },
-    events: [{ type: "served", cell, orderId: order.id, gained, combo }],
+    events: [{ type: "served", cell, orderId: order.id, gained, combo, bonus }],
   };
 }
 

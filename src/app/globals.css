@@ -21,4 +21,80 @@ body {
     sans-serif;
   overscroll-behavior: none;
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@keyframes ticket-in {
+  from {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+}
+
+.ticket-in {
+  animation: ticket-in 0.18s ease-out;
+}
+
+@keyframes notice-pop {
+  0% {
+    transform: translateY(8px) scale(0.9);
+    opacity: 0;
+  }
+  15% {
+    transform: none;
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-10px);
+    opacity: 0;
+  }
+}
+
+.notice-pop {
+  animation: notice-pop 0.9s ease-out forwards;
+}
+
+/* 주문서 머리의 줄무늬 띠 */
+.ticket-band {
+  background: repeating-linear-gradient(135deg, #c2410c 0 8px, #b45309 8px 16px);
+}
+
+@keyframes guide-pulse {
+  50% {
+    box-shadow: 0 0 0 4px #fbbf24;
+    transform: scale(1.06);
+  }
+}
+
+.guide-pulse {
+  animation: guide-pulse 0.7s ease-in-out infinite;
+}
+
+/* 움직임 줄이기를 켠 사람에게는 등장 애니메이션을 보여 주지 않는다. */
+@media (prefers-reduced-motion: reduce) {
+  .ticket-in {
+    animation: none;
+  }
+
+  .guide-pulse {
+    animation: none;
+    box-shadow: 0 0 0 4px #fbbf24;
+  }
+
+  .notice-pop {
+    animation-name: notice-fade;
+  }
+}
+
+@keyframes notice-fade {
+  0%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }

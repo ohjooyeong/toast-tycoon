@@ -1,15 +1,15 @@
 // 테스트에서 쓰는 간단한 자동 플레이어. 열린 주문을 보고 한 틱에 할 수 있는 입력을 모두 낸다.
 
 import { act, cookState, createGame, step } from "./reduce";
-import { CELL_COUNT, menuById } from "./rules";
+import { CELL_COUNT, DEFAULT_DIFFICULTY, menuById } from "./rules";
 import { TOOLS } from "./types";
-import type { GameState, InputRecord, Tool } from "./types";
+import type { Difficulty, GameState, InputRecord, Tool } from "./types";
 
 export type BotRun = { final: GameState; inputs: InputRecord[] };
 
 /** reactionTicks: 할 수 있게 된 뒤 몇 틱 늦게 손이 가는지. 클수록 서툰 플레이어다. */
-export function playWithBot(seed: number, reactionTicks = 0): BotRun {
-  let state = createGame(seed);
+export function playWithBot(seed: number, reactionTicks = 0, difficulty: Difficulty = DEFAULT_DIFFICULTY): BotRun {
+  let state = createGame(seed, difficulty);
   const inputs: InputRecord[] = [];
   /** 칸 번호 → 그 칸의 토스트가 맡은 주문 */
   const assigned = new Map<number, number>();

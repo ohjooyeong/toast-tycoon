@@ -1,0 +1,239 @@
+// 화면이 쓰는 게임 상태. 규칙은 src/core가 계산하고, 여기서는 시계와 입력 기록만 맡는다.
+
+import { create } from "zustand";
+import { act, advanceTo, cookState, createGame } from "@/core/reduce";
+import { isDifficulty, replay } from "@/core/replay";
+import { DEFAULT_DIFFICULTY, RUN_TICKS, TICKS_PER_SECOND } from "@/core/rules";
+import { TOOLS } from "@/core/types";
+import type { Difficulty, GameEvent, GameState, InputRecord, Tool } from "@/core/types";
+
+export type Phase = "ready" | "playing" | "over";
+
+/** 사람이 누르는 재료 버튼. 식빵과 뒤집개는 칸의 상태가 정한다. */
+export const INGREDIENTS = ["egg", "cabbage", "ham", "cheese", "bacon", "sauce"] as const;
+export type Ingredient = (typeof INGREDIENTS)[number];
+
+/** 재료를 받을 수 있는 토스트인지. 뒤집은 뒤 소스를 바르기 전이고 타지 않은 것. */
+function isOpen(game: GameState, cell: number): boolean {
+  const toast = game.cells[cell];
+  return !!toast && toast.side === 2 && !toast.sauced && cookState(toast, game.tick) !== "burnt";
+}
+
+/**
+ * 재료 버튼을 누르면 재료가 올라갈 칸.
+ * 골라 둔 칸이 재료를 받을 수 있으면 그 칸이고, 아니면 받을 수 있는 다른 칸으로 넘어간다.
+ * 그래서 토스트가 하나뿐이면 칸을 고르지 않아도 된다.
+ */
+export function targetCell(game: GameState, selected: number | null): number | null {
+  if (selected !== null && isOpen(game, selected)) return selected;
+  const other = game.cells.findIndex((_, cell) => isOpen(game, cell));
+  return other === -1 ? null : other;
+}
+
+/**
+ * 이 칸을 누르면 쓰이는 도구. 빈 칸은 식빵, 뒤집기 전과 소스 뒤와 탄 것은 뒤집개다.
+ * 재료를 받을 수 있는 토스트는 누르면 고르기만 하므로 null이다.
+ */
+export function toolFor(game: GameState, cell: number): "bread" | "spatula" | null {
+  if (!game.cells[cell]) return "bread";
+  return isOpen(game, cell) ? null : "spatula";
+}
+
+type Store = {
+  phase: Phase;
+  game: GameState;
+  /** 골라 둔 칸. 재료 버튼을 누르면 이 칸의 토스트에 올라간다. */
+  selected: number | null;
+  /** 이번 판의 입력 기록. 12/12에 점수 제출로 서버에 보낸다. */
+  inputs: InputRecord[];
+  /** 이번 판에서 완벽 판정으로 뒤집은 횟수. 결과 화면에만 쓴다. */
+  perfects: number;
+  /** 플레이 중 단계별 안내를 보여 줄지 */
+  guide: boolean;
+  setGuide: (on: boolean) => void;
+  /** 효과음과 진동을 켤지 */
+  sound: boolean;
+  setSound: (on: boolean) => void;
+  /** 다음 판의 난이도. 진행 중인 판의 난이도는 game.difficulty다. */
+  difficulty: Difficulty;
+  setDifficulty: (difficulty: Difficulty) => void;
+  /** 판을 시작한 시각 (performance.now 기준 ms) */
+  startedAt: number;
+  start: (seed?: number) => void;
+  /** 시계를 읽어 지나간 틱만큼 진행한다. */
+  frame: (now?: number) => void;
+  /** 철판 칸을 누른다. 그 칸을 고르고, 칸의 상태에 따라 식빵을 올리거나 뒤집개를 쓴다. */
+  tap: (cell: number, now?: number) => void;
+  /** 재료 버튼을 누른다. 골라 둔 칸의 토스트에 바로 올라간다. */
+  add: (ingredient: Ingredient, now?: number) => void;
+};
+
+type Listener = (events: GameEvent[], state: GameState) => void;
+const listeners = new Set<Listener>();
+
+/** 규칙에서 일어난 일을 받는다. 손 움직임과 알림에 쓴다. */
+export function onGameEvents(listener: Listener): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function emit(events: GameEvent[], state: GameState) {
+  if (events.length === 0) return;
+  for (const listener of listeners) listener(events, state);
+}
+
+function randomSeed(): number {
+  const buffer = new Uint32Array(1);
+  crypto.getRandomValues(buffer);
+  return buffer[0];
+}
+
+const MS_PER_TICK = 1000 / TICKS_PER_SECOND;
+
+const GUIDE_KEY = "toast.guide";
+/** 한 판에 이만큼 내보내면 익숙해진 것으로 보고 안내를 끈다. */
+const GUIDE_GRADUATE = 5;
+
+function loadGuide(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(GUIDE_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+function saveGuide(on: boolean) {
+  try {
+    globalThis.localStorage?.setItem(GUIDE_KEY, on ? "on" : "off");
+  } catch {
+    // 저장이 막힌 브라우저에서는 이번 방문 동안만 기억한다.
+  }
+}
+
+const SOUND_KEY = "toast.sound";
+
+function loadFlag(key: string): boolean {
+  try {
+    return globalThis.localStorage?.getItem(key) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+function saveFlag(key: string, on: boolean) {
+  try {
+    globalThis.localStorage?.setItem(key, on ? "on" : "off");
+  } catch {
+    // 저장이 막힌 브라우저에서는 이번 방문 동안만 기억한다.
+  }
+}
+
+const DIFFICULTY_KEY = "toast.difficulty";
+
+function loadDifficulty(): Difficulty {
+  try {
+    const saved = globalThis.localStorage?.getItem(DIFFICULTY_KEY);
+    return isDifficulty(saved) ? saved : DEFAULT_DIFFICULTY;
+  } catch {
+    return DEFAULT_DIFFICULTY;
+  }
+}
+
+export const useGame = create<Store>((set, get) => ({
+  phase: "ready",
+  game: createGame(0, DEFAULT_DIFFICULTY),
+  selected: null,
+  inputs: [],
+  perfects: 0,
+  guide: loadGuide(),
+  setGuide: (on) => {
+    saveGuide(on);
+    set({ guide: on });
+  },
+  sound: loadFlag(SOUND_KEY),
+  setSound: (on) => {
+    saveFlag(SOUND_KEY, on);
+    set({ sound: on });
+  },
+  difficulty: loadDifficulty(),
+  setDifficulty: (difficulty) => {
+    try {
+      globalThis.localStorage?.setItem(DIFFICULTY_KEY, difficulty);
+    } catch {
+      // 저장이 막힌 브라우저에서는 이번 방문 동안만 기억한다.
+    }
+    set({ difficulty });
+  },
+  startedAt: 0,
+
+  start: (seed = randomSeed()) => {
+    const game = createGame(seed, get().difficulty);
+    set({ phase: "playing", game, selected: null, inputs: [], perfects: 0, startedAt: performance.now() });
+    emit(
+      game.orders.map((order) => ({ type: "ordered", order })),
+      game,
+    );
+  },
+
+  frame: (now = performance.now()) => {
+    const { phase, game, startedAt, inputs } = get();
+    if (phase !== "playing") return;
+    const target = Math.min(Math.floor((now - startedAt) / MS_PER_TICK), RUN_TICKS);
+    if (target <= game.tick) return;
+
+    const result = advanceTo(game, target);
+    set({ game: result.state, phase: result.state.over ? "over" : "playing" });
+    emit(result.events, result.state);
+
+    if (result.state.over && get().guide && result.state.served >= GUIDE_GRADUATE) get().setGuide(false);
+
+    if (result.state.over && process.env.NODE_ENV !== "production") {
+      // 화면에서 진행한 판과 입력 기록을 다시 돌린 결과가 같은지 확인한다.
+      const check = replay(result.state.seed, inputs, result.state.difficulty);
+      if (!check.ok || check.score !== result.state.score) {
+        console.error("replay mismatch", check, result.state.score);
+      }
+    }
+  },
+
+  tap: (cell, now) => {
+    get().frame(now);
+    const { phase, game } = get();
+    if (phase !== "playing") return;
+    set({ selected: cell });
+    const tool = toolFor(game, cell);
+    if (tool) apply(cell, tool);
+  },
+
+  add: (ingredient, now) => {
+    get().frame(now);
+    const { phase, game, selected } = get();
+    if (phase !== "playing") return;
+    const cell = targetCell(game, selected);
+    if (cell === null) return;
+    set({ selected: cell });
+    apply(cell, ingredient);
+  },
+}));
+
+/** 규칙에 입력 한 건을 넣고, 상태를 바꾼 입력만 기록한다. 거절된 입력은 다시 돌려도 결과에 영향이 없다. */
+function apply(cell: number, tool: Tool) {
+  const { game, inputs, perfects } = useGame.getState();
+  const result = act(game, cell, tool);
+  if (result.state !== game) {
+    const perfect = result.events.some((event) => event.type === "flipped" && event.timing === "perfect");
+    useGame.setState({
+      game: result.state,
+      inputs: [...inputs, [game.tick, cell, TOOLS.indexOf(tool)]],
+      perfects: perfects + (perfect ? 1 : 0),
+    });
+  }
+  emit(result.events, result.state);
+}
+
+/** 틱 사이를 보간한 현재 시각(틱). 그리기에만 쓴다. */
+export function smoothTick(now = performance.now()): number {
+  const { phase, game, startedAt } = useGame.getState();
+  if (phase !== "playing") return game.tick;
+  return Math.min((now - startedAt) / MS_PER_TICK, RUN_TICKS);
+}

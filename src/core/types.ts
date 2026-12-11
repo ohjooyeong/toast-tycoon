@@ -16,6 +16,9 @@ export type Menu = {
 
 export type CookState = "raw" | "done" | "burnt";
 
+/** 뒤집은 타이밍의 판정. 익는 순간에 가까울수록 좋다. */
+export type Timing = "perfect" | "good" | "late";
+
 export type Toast = {
   /** 1: 첫 면을 굽는 중, 2: 뒤집은 뒤 */
   side: 1 | 2;
@@ -23,6 +26,10 @@ export type Toast = {
   sideStartedAt: number;
   toppings: readonly Topping[];
   sauced: boolean;
+  /** 뒤집을 때 받은 판정. 뒤집기 전에는 null */
+  timing: Timing | null;
+  /** 익기 전에 성급하게 누른 적이 있는지. 있으면 판정은 late가 된다 */
+  rushed: boolean;
 };
 
 export type Order = {
@@ -32,8 +39,13 @@ export type Order = {
   expiresAt: number;
 };
 
+/** 난이도. 주문이 들어오는 속도와 기다려 주는 시간이 달라진다. 랭킹은 난이도별로 따로 매긴다. */
+export const DIFFICULTIES = ["easy", "normal", "hard"] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
+
 export type GameState = {
   seed: number;
+  difficulty: Difficulty;
   tick: number;
   rng: number;
   over: boolean;
@@ -65,10 +77,12 @@ export type GameEvent =
   | { type: "expired"; orderId: number }
   | { type: "burnt"; cell: number }
   | { type: "placed"; cell: number }
-  | { type: "flipped"; cell: number }
+  | { type: "flipped"; cell: number; timing: Timing }
+  | { type: "rushed"; cell: number }
   | { type: "topped"; cell: number; topping: Topping }
   | { type: "sauced"; cell: number }
-  | { type: "served"; cell: number; orderId: number; gained: number; combo: number }
+  /** gained는 연속 보너스(bonus)를 포함한 점수, combo는 이 주문까지의 연속 기록 */
+  | { type: "served"; cell: number; orderId: number; gained: number; combo: number; bonus: number }
   | { type: "wasted"; cell: number }
   | { type: "discarded"; cell: number }
   | { type: "rejected"; cell: number; tool: Tool; reason: RejectReason }
