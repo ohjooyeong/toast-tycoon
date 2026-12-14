@@ -6,8 +6,17 @@ import { isDifficulty, replay } from "@/core/replay";
 import { DEFAULT_DIFFICULTY, RUN_TICKS, TICKS_PER_SECOND } from "@/core/rules";
 import { TOOLS } from "@/core/types";
 import type { Difficulty, GameEvent, GameState, InputRecord, Tool } from "@/core/types";
+import { requestRun, submitRun } from "./api";
+import { identity, retryRegistration } from "./profile";
 
 export type Phase = "ready" | "playing" | "over";
+
+/**
+ * 이번 판의 기록 상태.
+ * none: 서버 없이 한 판, sending: 보내는 중, saved: 서버가 확인해 저장함,
+ * offline: 서버에 닿지 못함, rejected: 서버가 받아들이지 않음
+ */
+export type RecordState = "none" | "sending" | "saved" | "offline" | "rejected";
 
 /** 사람이 누르는 재료 버튼. 식빵과 뒤집개는 칸의 상태가 정한다. */
 export const INGREDIENTS = ["egg", "cabbage", "ham", "cheese", "bacon", "sauce"] as const;
@@ -44,8 +53,17 @@ type Store = {
   game: GameState;
   /** 골라 둔 칸. 재료 버튼을 누르면 이 칸의 토스트에 올라간다. */
   selected: number | null;
-  /** 이번 판의 입력 기록. 12/12에 점수 제출로 서버에 보낸다. */
+  /** 이번 판의 입력 기록. 판이 끝나면 서버에 보낸다. */
   inputs: InputRecord[];
+  /** 서버가 발급한 판 번호. 서버 없이 시작한 판은 null이다. */
+  runId: string | null;
+  record: RecordState;
+  /** 저장된 판이 랭킹에 올라가는지 (닉네임을 정한 사람의 판인지) */
+  ranked: boolean;
+  /** 서버에 시드를 요청하는 중 */
+  starting: boolean;
+  /** 서버에서 시드를 받아 판을 시작한다. 서버가 없으면 기록 없이 시작한다. */
+  begin: () => Promise<void>;
   /** 이번 판에서 완벽 판정으로 뒤집은 횟수. 결과 화면에만 쓴다. */
   perfects: number;
   /** 플레이 중 단계별 안내를 보여 줄지 */
@@ -59,7 +77,7 @@ type Store = {
   setDifficulty: (difficulty: Difficulty) => void;
   /** 판을 시작한 시각 (performance.now 기준 ms) */
   startedAt: number;
-  start: (seed?: number) => void;
+  start: (seed?: number, runId?: string | null) => void;
   /** 시계를 읽어 지나간 틱만큼 진행한다. */
   frame: (now?: number) => void;
   /** 철판 칸을 누른다. 그 칸을 고르고, 칸의 상태에 따라 식빵을 올리거나 뒤집개를 쓴다. */
@@ -144,6 +162,19 @@ export const useGame = create<Store>((set, get) => ({
   game: createGame(0, DEFAULT_DIFFICULTY),
   selected: null,
   inputs: [],
+  runId: null,
+  record: "none",
+  ranked: false,
+  starting: false,
+  begin: async () => {
+    if (get().starting || get().phase === "playing") return;
+    set({ starting: true });
+    // 서버에 닿지 못해 이 기기에만 저장된 닉네임이 있으면 먼저 등록해 본다.
+    await retryRegistration();
+    const run = await requestRun(get().difficulty, identity());
+    set({ starting: false });
+    get().start(run?.seed, run?.runId ?? null);
+  },
   perfects: 0,
   guide: loadGuide(),
   setGuide: (on) => {
@@ -166,9 +197,9 @@ export const useGame = create<Store>((set, get) => ({
   },
   startedAt: 0,
 
-  start: (seed = randomSeed()) => {
+  start: (seed = randomSeed(), runId = null) => {
     const game = createGame(seed, get().difficulty);
-    set({ phase: "playing", game, selected: null, inputs: [], perfects: 0, startedAt: performance.now() });
+    set({ phase: "playing", game, selected: null, inputs: [], perfects: 0, startedAt: performance.now(), runId, record: "none", ranked: false });
     emit(
       game.orders.map((order) => ({ type: "ordered", order })),
       game,
@@ -186,6 +217,17 @@ export const useGame = create<Store>((set, get) => ({
     emit(result.events, result.state);
 
     if (result.state.over && get().guide && result.state.served >= GUIDE_GRADUATE) get().setGuide(false);
+
+    const { runId } = get();
+    if (result.state.over && runId) {
+      // 서버가 입력 기록을 다시 돌려 점수를 정한다. 화면의 점수는 보내지 않는다.
+      set({ record: "sending" });
+      void submitRun(runId, inputs).then((sent) => {
+        // 그 사이 다음 판을 시작했으면 지난 판의 결과로 덮지 않는다.
+        if (get().runId !== runId) return;
+        set(sent.saved ? { record: "saved", ranked: sent.ranked } : { record: sent.reason });
+      });
+    }
 
     if (result.state.over && process.env.NODE_ENV !== "production") {
       // 화면에서 진행한 판과 입력 기록을 다시 돌린 결과가 같은지 확인한다.

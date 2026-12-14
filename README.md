@@ -3,7 +3,7 @@
 알바생 1인칭 시점으로 철판 앞에 서서 60초 동안 토스트 주문을 처리하는 모바일 웹게임.
 플레이 점수가 내 지점 매출이 되고, 지점 매출이 모여 동네 랭킹이 된다.
 
-> 상태: 한 판을 플레이할 수 있음 (규칙, 3D 철판, 터치 입력, 주문서와 점수판). 랭킹과 소리는 아직 없음. 출시 목표 2026-12-13.
+> 상태: 한 판을 플레이할 수 있음 (규칙, 3D 철판, 터치와 키보드 입력, 주문서와 점수판, 효과음). 닉네임과 동네, 점수 제출과 검증, 랭킹 3종은 내 컴퓨터에서 Supabase에 연결해 동작함. 배포된 사이트에는 환경 변수를 아직 넣지 않음. 공유, 지표는 아직 없음. 출시 목표였던 2026-12-13은 지났고 새 날짜는 정하지 않음.
 
 ## 목표
 
@@ -19,9 +19,9 @@
 
 ## 첫 출시 범위
 
-- [ ] 1인칭 조리 게임 (60초)
-- [ ] 닉네임과 동네 선택 (로그인, GPS 없음)
-- [ ] 랭킹 3종: 동네, 동네 안 개인, 전국 개인
+- [x] 1인칭 조리 게임 (60초)
+- [ ] 닉네임과 동네 선택 (로그인, GPS 없음) — 내 컴퓨터에서 동작, 배포 전
+- [ ] 랭킹 3종: 동네, 동네 안 개인, 전국 개인 — 내 컴퓨터에서 동작 (한 사람의 기록으로만 확인), 배포 전
 - [ ] 결과 카드와 공유
 - [ ] 지표 수집
 
@@ -108,6 +108,8 @@ src/
     useGameLoop.ts
     sound.ts
   ui/              주문서, 점수판, 재료 버튼, 결과 카드
+  meta/            동네 목록, 닉네임 규칙, 시즌
+  server/          점수 검증, API가 하는 일, 저장소
   app/
     page.tsx
     play/
@@ -125,7 +127,7 @@ docs/
 | 테이블 | 주요 컬럼 |
 | --- | --- |
 | players | id, nickname, district_code, device_token_hash, created_at |
-| runs | id, player_id, season, seed, started_at, submitted_at, score, served, max_combo, status |
+| runs | id, player_id(닉네임을 정하기 전의 판은 비어 있음), season, seed, difficulty, started_at, submitted_at, score, served, max_combo, status |
 | branch_sales | player_id, season, sales, best_score, last_collected_at |
 | district_sales | district_code, season, sales |
 
@@ -133,10 +135,10 @@ docs/
 
 | 경로 | 하는 일 |
 | --- | --- |
-| `POST /api/players` | 플레이어 생성 |
+| `POST /api/players` | 플레이어 생성. `claimRunId`를 주면 방금 끝낸 판을 이 플레이어의 것으로 한다 |
 | `POST /api/runs` | 판 시작, runId와 시드 발급 |
 | `POST /api/runs/:id` | 입력 기록 제출, 서버에서 다시 돌려 점수 저장 |
-| `GET /api/rank` | 랭킹 조회 (`scope=district\|local\|national`) |
+| `GET /api/rank` | 이번 시즌 랭킹 조회 (`scope=district\|local\|national`, `difficulty`, `district`, `playerId`). 개인은 최고 점수 순, 동네는 매출 합 순, 상위 20줄과 내 줄 |
 | `POST /api/collect` | 방치형 매출 정산 (2주 차) |
 
 ## 점수 검증
@@ -144,7 +146,8 @@ docs/
 1. 서버가 시드를 발급한다.
 2. 클라이언트가 입력을 `[틱, 칸, 재료]`로 기록한다.
 3. 서버가 `core/replay`로 다시 돌려 점수를 계산하고 그 값만 저장한다.
-4. 소요 시간이 맞지 않거나 이미 제출된 runId는 거절한다.
+4. 소요 시간이 맞지 않거나 이미 제출된 runId는 거절한다. 시작 후 59초 전의 제출은 받지 않고, 끝난 뒤 5분이 지나면 거절한다.
+5. 서버에 닿지 못하면 화면이 고른 시드로 기록 없이 플레이한다.
 
 ## 지표
 
@@ -166,7 +169,7 @@ docs/
 
 - [ ] 영상 관찰 기록 (`docs/video-notes.md`)
 - [ ] 서비스 이름과 도메인
-- [ ] 동네 단위 결정
+- [x] 동네 단위 결정: 시/군/구 (`src/meta/districts.ts`). 목록은 손으로 적은 것이라 행정구역 자료와 대조 필요
 - [x] 소리 출처 (Kenney, CC0)
 - [ ] 한 달 뒤 종료 방식
 

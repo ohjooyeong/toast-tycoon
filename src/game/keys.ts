@@ -18,7 +18,9 @@ export function useKeyboard() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-      const { phase, add, tap, start } = useGame.getState();
+      // 닉네임을 적는 중에는 글자를 게임 조작으로 받지 않는다.
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
+      const { phase, add, tap, begin } = useGame.getState();
 
       const digit = /^(?:Digit|Numpad)([1-9])$/.exec(event.code);
       if (digit) {
@@ -34,7 +36,7 @@ export function useKeyboard() {
       }
 
       // 시작 화면과 결과 화면에서 Enter로 시작한다. 버튼에 초점이 있으면 그 버튼이 받는다.
-      if (event.code === "Enter" && phase !== "playing" && !(event.target instanceof HTMLButtonElement)) start();
+      if (event.code === "Enter" && phase !== "playing" && !(event.target instanceof HTMLButtonElement)) void begin();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
