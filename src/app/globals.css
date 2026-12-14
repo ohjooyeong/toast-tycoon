@@ -8,6 +8,17 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+
+  /* 로비, 결과, 랭킹은 분식집 간판과 영수증처럼 보이게 한다. 철판 장면의 어두운 색과 따로 쓴다. */
+  --color-paper: #f7e9c9; /* 누런 포장 종이 */
+  --color-slip: #fffdf5; /* 영수증 종이 */
+  --color-ink: #1f2a44; /* 남색 인쇄 잉크 */
+  --color-ketchup: #d9321f;
+  --color-mustard: #f2b01e;
+  --color-leaf: #2f7d3b;
+
+  --font-sign: var(--font-sign-src), "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --font-menu: var(--font-menu-src), "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
 }
 
 body {
@@ -59,12 +70,14 @@ body {
 
 /* 주문서 머리의 줄무늬 띠 */
 .ticket-band {
-  background: repeating-linear-gradient(135deg, #c2410c 0 8px, #b45309 8px 16px);
+  background: repeating-linear-gradient(135deg, #d9321f 0 8px, #c22a19 8px 16px);
 }
 
 @keyframes guide-pulse {
   50% {
-    box-shadow: 0 0 0 4px #fbbf24;
+    box-shadow:
+      0 5px 0 #1f2a44,
+      0 0 0 5px #d9321f;
     transform: scale(1.06);
   }
 }
@@ -81,7 +94,9 @@ body {
 
   .guide-pulse {
     animation: none;
-    box-shadow: 0 0 0 4px #fbbf24;
+    box-shadow:
+      0 5px 0 #1f2a44,
+      0 0 0 5px #d9321f;
   }
 
   .notice-pop {
@@ -96,5 +111,89 @@ body {
   }
   100% {
     opacity: 0;
+  }
+}
+
+/* ---- 간판과 영수증 ---- */
+
+/* 가게 차양: 빨강과 흰색 줄무늬, 아래는 물결 모양 술 */
+.awning {
+  height: 30px;
+  background: repeating-linear-gradient(90deg, #d9321f 0 28px, #fffdf5 28px 56px);
+  border-bottom: 3px solid #1f2a44;
+}
+
+.awning-fringe {
+  height: 14px;
+  margin-top: -3px;
+  background:
+    radial-gradient(circle at 14px 0, #d9321f 12.5px, #1f2a44 13px 14px, transparent 14.5px) 0 0 / 56px 14px repeat-x,
+    radial-gradient(circle at 42px 0, #fffdf5 12.5px, #1f2a44 13px 14px, transparent 14.5px) 0 0 / 56px 14px repeat-x;
+}
+
+/* 인쇄물의 망점 */
+.paper-dots {
+  background-image: radial-gradient(rgb(31 42 68 / 0.09) 1px, transparent 1.3px);
+  background-size: 9px 9px;
+}
+
+/* 굵은 외곽선과 딱 떨어지는 그림자. 누르면 내려앉는다. */
+.chunk {
+  border: 3px solid #1f2a44;
+  box-shadow: 0 5px 0 #1f2a44;
+}
+
+button.chunk:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #1f2a44;
+}
+
+/* 간판 글씨: 밝은 글자에 남색 그림자를 딱 붙인다 */
+.sign-text {
+  font-family: var(--font-sign);
+  text-shadow:
+    0 3px 0 #1f2a44,
+    3px 3px 0 #1f2a44;
+  letter-spacing: 0.01em;
+}
+
+/* 영수증: 아래가 톱니 모양으로 잘린 종이 */
+.receipt {
+  --tooth: 7px;
+  padding-bottom: calc(var(--tooth) + 14px);
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--tooth)) 100%;
+  filter: none;
+}
+
+.receipt-rule {
+  border-top: 2px dashed rgb(31 42 68 / 0.45);
+}
+
+/* 도장 */
+.stamp {
+  display: inline-block;
+  border: 3px solid #d9321f;
+  border-radius: 10px;
+  padding: 2px 12px 1px;
+  color: #d9321f;
+  font-family: var(--font-sign);
+  transform: rotate(-6deg);
+  box-shadow: inset 0 0 0 2px #fffdf5, inset 0 0 0 3px #d9321f;
+}
+
+@keyframes stamp-in {
+  from {
+    transform: rotate(-6deg) scale(2.2);
+    opacity: 0;
+  }
+}
+
+.stamp-in {
+  animation: stamp-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stamp-in {
+    animation: none;
   }
 }

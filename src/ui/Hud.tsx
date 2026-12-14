@@ -28,22 +28,22 @@ export function ScoreBoard() {
     <div className="px-3 pt-[max(0.5rem,env(safe-area-inset-top))]">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <div className="text-[11px] font-medium text-stone-400">점수</div>
-          <div ref={scoreRef} className="origin-left text-3xl leading-none font-extrabold tabular-nums">
+          <div className="text-sm leading-none text-ink/70">점수</div>
+          <div ref={scoreRef} className="mt-1 origin-left font-sign text-4xl leading-none tabular-nums">
             {score.toLocaleString("ko-KR")}
           </div>
         </div>
         <div className="text-right">
-          <div className="text-[11px] font-medium text-stone-400">남은 시간</div>
-          <div className={`text-3xl leading-none font-extrabold tabular-nums ${hurry ? "text-red-400" : ""}`}>
+          <div className="text-sm leading-none text-ink/70">남은 시간</div>
+          <div className={`mt-1 font-sign text-4xl leading-none tabular-nums ${hurry ? "text-ketchup" : ""}`}>
             {left}
-            <span className="text-base font-bold">초</span>
+            <span className="ml-0.5 text-xl">초</span>
           </div>
         </div>
       </div>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-stone-700">
+      <div className="mt-2 h-3.5 overflow-hidden rounded-full border-3 border-ink bg-slip">
         <div
-          className={`h-full origin-left rounded-full transition-transform duration-1000 ease-linear ${hurry ? "bg-red-400" : "bg-amber-400"}`}
+          className={`h-full origin-left transition-transform duration-1000 ease-linear ${hurry ? "bg-ketchup" : "bg-mustard"}`}
           style={{ transform: `scaleX(${left / RUN_SECONDS})` }}
         />
       </div>
@@ -65,7 +65,7 @@ export function ComboBadge() {
   if (combo === 0) return null;
   const maxSteps = Math.round((SCORE.maxMultiplier - 1) / SCORE.comboStep);
   const multiplier = 1 + Math.min(combo, maxSteps) * SCORE.comboStep;
-  const color = combo >= 15 ? "#f87171" : combo >= 10 ? "#fb7185" : combo >= 5 ? "#fb923c" : "#fbbf24";
+  const color = combo >= 15 ? "#ff5a3c" : combo >= 10 ? "#ff7a45" : combo >= 5 ? "#ff9d3a" : "#f2b01e";
 
   return (
     <div className="pointer-events-none absolute inset-x-0 top-1 flex justify-center">
@@ -75,10 +75,10 @@ export function ComboBadge() {
       >
         <div
           ref={ref}
-          className="text-2xl leading-none font-black tabular-nums [-webkit-text-stroke:5px_#1c1917] [paint-order:stroke_fill]"
-          style={{ color, textShadow: combo >= 5 ? `0 0 ${Math.min(combo, 30)}px rgba(251, 146, 60, 0.9)` : undefined }}
+          className="font-sign text-3xl leading-none tabular-nums [-webkit-text-stroke:6px_#1f2a44] [paint-order:stroke_fill]"
+          style={{ color, textShadow: "0 3px 0 #1f2a44" }}
         >
-          {combo}연속 <span className="text-base text-amber-100">×{multiplier.toFixed(1)}</span>
+          {combo}연속 <span className="text-xl text-slip">×{multiplier.toFixed(1)}</span>
         </div>
       </div>
     </div>
@@ -88,7 +88,7 @@ export function ComboBadge() {
 /** 숫자를 잠깐 키웠다 되돌린다. 움직임 줄이기를 켠 사람에게는 하지 않는다. */
 function bump(element: HTMLElement | null, scale: number) {
   if (!element || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  element.animate([{ transform: `scale(${scale})`, color: "#fde68a" }, { transform: "scale(1)" }], { duration: 260, easing: "cubic-bezier(0.2, 1.4, 0.4, 1)" });
+  element.animate([{ transform: `scale(${scale})`, color: "#d9321f" }, { transform: "scale(1)" }], { duration: 260, easing: "cubic-bezier(0.2, 1.4, 0.4, 1)" });
 }
 
 const NO_ORDERS: readonly Order[] = [];
@@ -101,7 +101,7 @@ export function Orders() {
   const tick = useGame((s) => s.game.tick - (s.game.tick % TIMER_STEP));
 
   return (
-    <div className="grid h-[104px] grid-cols-3 gap-2 px-3 pt-2">
+    <div className="grid h-[112px] grid-cols-3 gap-2 px-3 pt-2 pb-1">
       {orders.map((order) => (
         <OrderTicket key={order.id} order={order} tick={tick} />
       ))}
@@ -116,27 +116,27 @@ function OrderTicket({ order, tick }: { order: Order; tick: number }) {
 
   return (
     <div
-      className={`ticket-in relative flex flex-col overflow-hidden rounded-md bg-[#fbf3dc] text-stone-900 shadow-md ${
-        urgent ? "ring-2 ring-red-500" : ""
+      className={`ticket-in relative flex flex-col overflow-hidden rounded-lg border-3 bg-slip ${
+        urgent ? "border-ketchup shadow-[0_4px_0_var(--color-ketchup)]" : "border-ink shadow-[0_4px_0_var(--color-ink)]"
       }`}
     >
       {/* 주문서 머리: 빨간 줄무늬 띠와 주문 번호 */}
-      <div className="ticket-band flex items-center justify-between px-2 py-0.5 text-[10px] font-bold text-white">
+      <div className="ticket-band flex items-center justify-between px-2 py-0.5 text-xs text-slip">
         <span>주문</span>
         <span className="tabular-nums">#{order.id}</span>
       </div>
-      <div className="truncate px-2 pt-1 text-[14px] leading-tight font-extrabold">{menu.name}</div>
+      <div className="truncate px-2 pt-1 text-base leading-tight">{menu.name}</div>
       {/* 올릴 것을 순서대로 그림으로 보여 준다. 소스는 모든 메뉴의 마무리다. */}
       <div className="flex flex-1 flex-wrap content-center items-center gap-x-0.5 px-1.5">
         {menu.toppings.map((topping) => (
           <FoodIcon key={topping} name={topping} size={menu.toppings.length > 2 ? 21 : 26} />
         ))}
-        <span className="px-0.5 text-[11px] font-bold text-stone-400">+</span>
+        <span className="px-0.5 text-xs text-ink/50">+</span>
         <FoodIcon name="sauce" size={menu.toppings.length > 2 ? 21 : 26} />
       </div>
-      <div className="mx-2 mb-1.5 h-1.5 overflow-hidden rounded-full bg-stone-900/15">
+      <div className="mx-2 mb-1.5 h-2 overflow-hidden rounded-full bg-ink/15">
         <div
-          className={`h-full origin-left rounded-full transition-transform duration-200 ease-linear ${urgent ? "bg-red-600" : "bg-stone-800"}`}
+          className={`h-full origin-left rounded-full transition-transform duration-200 ease-linear ${urgent ? "bg-ketchup" : "bg-ink"}`}
           style={{ transform: `scaleX(${ratio})` }}
         />
       </div>
@@ -153,7 +153,7 @@ export function GuideBar() {
   if (!text) return null;
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center px-3">
-      <div className="rounded-full border border-amber-300/60 bg-stone-950/85 px-4 py-2 text-center text-[15px] font-bold text-amber-100 shadow-lg">
+      <div className="rounded-full border-3 border-ink bg-slip px-4 py-1.5 text-center text-lg text-ink shadow-[0_3px_0_var(--color-ink)]">
         {text}
       </div>
     </div>
@@ -197,8 +197,8 @@ export function Notice() {
       {note ? (
         <div
           key={note.id}
-          className={`notice-pop rounded-full px-4 py-1.5 font-bold shadow-lg ${
-            note.tone === "good" ? "bg-amber-400 text-xl text-stone-900" : "bg-stone-900/90 text-sm text-red-200"
+          className={`notice-pop rounded-full border-3 border-ink px-4 py-1 shadow-[0_3px_0_var(--color-ink)] ${
+            note.tone === "good" ? "bg-mustard font-sign text-2xl text-ink" : "bg-slip text-lg text-ketchup"
           }`}
         >
           {note.text}

@@ -64,6 +64,8 @@ type Store = {
   starting: boolean;
   /** 서버에서 시드를 받아 판을 시작한다. 서버가 없으면 기록 없이 시작한다. */
   begin: () => Promise<void>;
+  /** 결과 화면에서 로비로 돌아간다. */
+  toLobby: () => void;
   /** 이번 판에서 완벽 판정으로 뒤집은 횟수. 결과 화면에만 쓴다. */
   perfects: number;
   /** 플레이 중 단계별 안내를 보여 줄지 */
@@ -174,6 +176,9 @@ export const useGame = create<Store>((set, get) => ({
     const run = await requestRun(get().difficulty, identity());
     set({ starting: false });
     get().start(run?.seed, run?.runId ?? null);
+  },
+  toLobby: () => {
+    if (get().phase === "over") set({ phase: "ready", selected: null });
   },
   perfects: 0,
   guide: loadGuide(),

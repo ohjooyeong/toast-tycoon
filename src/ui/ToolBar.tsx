@@ -24,7 +24,7 @@ export function ToolBar() {
   const keys = useHasKeyboard();
 
   return (
-    <div className="grid grid-cols-3 gap-2 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <div className="grid grid-cols-3 gap-x-2 gap-y-3 px-3 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
       {INGREDIENTS.map((tool, index) => {
         // 올릴 토스트가 없거나 이미 올린 재료면 흐리게 보인다.
         const dim = playing && (onTarget === null || (onTarget as readonly string[]).includes(tool));
@@ -38,16 +38,16 @@ export function ToolBar() {
             onClick={(event) => {
               if (event.detail === 0) add(tool);
             }}
-            className={`relative flex h-[68px] flex-col items-center justify-center rounded-xl border-2 border-stone-700 bg-stone-800 text-sm font-bold text-stone-200 select-none hover:border-stone-500 focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:outline-none active:scale-95 active:border-amber-400 ${
-              dim ? "opacity-40" : ""
+            className={`chunk relative flex h-[66px] flex-col items-center justify-center rounded-xl bg-slip text-lg leading-tight select-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ketchup ${
+              dim ? "opacity-45" : ""
             } ${tool === hinted ? "guide-pulse" : ""}`}
           >
             {keys && (
-              <kbd className="absolute top-1 left-1.5 rounded border border-current/30 px-1 font-sans text-[11px] leading-4 opacity-70">
+              <kbd className="absolute top-1 left-1.5 rounded border-2 border-ink/40 px-1 font-menu text-xs leading-4 text-ink/70">
                 {ingredientKey(index)}
               </kbd>
             )}
-            <FoodIcon name={tool} size={36} />
+            <FoodIcon name={tool} size={34} />
             {TOOL_LABEL[tool]}
           </button>
         );

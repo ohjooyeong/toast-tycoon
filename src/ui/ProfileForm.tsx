@@ -9,10 +9,20 @@ import { NICKNAME, NICKNAME_PROBLEM, checkNickname } from "@/meta/profile";
 import type { NicknameProblem } from "@/meta/profile";
 
 const FIELD =
-  "h-11 w-full rounded-lg border border-stone-600 bg-stone-800 px-3 text-base text-stone-50 focus-visible:border-amber-400 focus-visible:ring-2 focus-visible:ring-amber-300/40 focus-visible:outline-none";
+  "h-12 w-full rounded-lg border-3 border-ink bg-white px-3 text-lg text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ketchup disabled:opacity-50";
 
-/** claimRunId: 방금 끝낸 판. 등록하면 그 판이 이 이름으로 올라간다. */
-export function ProfileForm({ claimRunId, onDone, onCancel }: { claimRunId: string | null; onDone: (claimed: boolean) => void; onCancel: () => void }) {
+type Props = {
+  /** 방금 끝낸 판. 등록하면 그 판이 이 이름으로 올라간다. */
+  claimRunId: string | null;
+  onDone: (claimed: boolean) => void;
+  /** 없으면 "나중에" 버튼을 보여 주지 않는다. */
+  onCancel?: () => void;
+  title?: string;
+  note?: string;
+  submitLabel?: string;
+};
+
+export function ProfileForm({ claimRunId, onDone, onCancel, title = "닉네임과 동네", note = "랭킹에 이 이름과 동네로 올라가요. 로그인은 없어요.", submitLabel = "정하기" }: Props) {
   const profile = useProfile((s) => s.profile);
   const register = useProfile((s) => s.register);
 
@@ -47,10 +57,10 @@ export function ProfileForm({ claimRunId, onDone, onCancel }: { claimRunId: stri
         void submit();
       }}
     >
-      <h2 className="text-center text-xl font-extrabold">닉네임과 동네</h2>
-      <p className="mt-1 text-center text-xs text-stone-400">랭킹에 이 이름과 동네로 올라가요. 로그인은 없어요.</p>
+      <h2 className="text-center font-sign text-2xl">{title}</h2>
+      <p className="mt-1 text-center text-sm text-ink/70">{note}</p>
 
-      <label className="mt-4 block text-xs font-bold text-stone-300" htmlFor="nickname">
+      <label className="mt-4 block text-base" htmlFor="nickname">
         닉네임 ({NICKNAME.min}~{NICKNAME.max}자, 한글·영문·숫자)
       </label>
       <input
@@ -64,7 +74,7 @@ export function ProfileForm({ claimRunId, onDone, onCancel }: { claimRunId: stri
         spellCheck={false}
       />
 
-      <label className="mt-3 block text-xs font-bold text-stone-300" htmlFor="region">
+      <label className="mt-3 block text-base" htmlFor="region">
         동네
       </label>
       <div className="mt-1 grid grid-cols-2 gap-2">
@@ -94,24 +104,26 @@ export function ProfileForm({ claimRunId, onDone, onCancel }: { claimRunId: stri
         </select>
       </div>
 
-      <p className="mt-2 min-h-5 text-sm text-red-300" role="alert">
+      <p className="mt-2 min-h-5 text-sm text-ketchup" role="alert">
         {error}
       </p>
 
       <button
         type="submit"
         disabled={busy}
-        className="mt-1 h-12 w-full rounded-xl bg-amber-400 text-lg font-extrabold text-stone-900 hover:bg-amber-300 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none disabled:opacity-60"
+        className="chunk mt-1 h-12 w-full rounded-xl bg-mustard text-xl focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ketchup disabled:opacity-60"
       >
-        {busy ? "등록하는 중…" : "정하기"}
+        {busy ? "등록하는 중…" : submitLabel}
       </button>
-      <button
-        type="button"
-        onClick={onCancel}
-        className="mt-2 h-10 w-full rounded-lg text-sm text-stone-400 hover:text-stone-200 focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:outline-none"
-      >
-        나중에
-      </button>
+      {onCancel && (
+        <button
+          type="button"
+          onClick={onCancel}
+          className="mt-3 h-10 w-full rounded-lg text-base text-ink/70 underline decoration-ink/30 underline-offset-4 hover:text-ink focus-visible:outline-3 focus-visible:outline-ketchup"
+        >
+          나중에
+        </button>
+      )}
     </form>
   );
 }
