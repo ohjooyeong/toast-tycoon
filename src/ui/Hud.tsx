@@ -100,29 +100,57 @@ export function Orders() {
   // 대기 시간 막대는 0.2초마다 갱신하고 그 사이는 CSS가 이어 준다.
   const tick = useGame((s) => s.game.tick - (s.game.tick % TIMER_STEP));
 
-  // 나가거나 놓친 주문서는 바로 사라지지 않고, 도장이 찍힌 채 잠깐 그 자리에 남았다가 빠진다.
+  // 주문서는 한 번 놓인 칸을 끝까지 지킨다. 옆 주문이 나가도 당겨 앉지 않는다.
+  // 나가거나 놓친 주문서는 바로 사라지지 않고, 도장이 찍힌 채 잠깐 그 칸에 남았다가 빠진다.
+  const [placed, setPlaced] = useState<Readonly<Record<number, number>>>({});
   const [ghosts, setGhosts] = useState<Ghost[]>([]);
   useEffect(() => {
-    // 주문서가 놓인 순서. 규칙의 주문 목록과 같은 순서로 따라간다.
-    let slots: Order[] = [];
+    /** 칸마다 놓인 주문 */
+    const seats: (Order | null)[] = [null, null, null];
+    /** 칸마다 도장 찍힌 주문서가 남아 있는 시각 */
+    const stampedUntil = [0, 0, 0];
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const off = onGameEvents((events) => {
       const added: Ghost[] = [];
+      const cleared: number[] = [];
+      let moved = false;
       for (const event of events) {
-        if (event.type === "ordered") slots = [...slots.filter((order) => order.id !== event.order.id), event.order];
-        else if (event.type === "over") slots = [];
-        else if (event.type === "served" || event.type === "expired") {
-          const slot = slots.findIndex((order) => order.id === event.orderId);
+        if (event.type === "ordered") {
+          if (seats.some((order) => order?.id === event.order.id)) continue;
+          const now = performance.now();
+          // 빈 칸 중 도장이 남아 있지 않은 칸에 먼저 놓는다. 그런 칸이 없으면 도장을 작게 줄이고 놓는다. 새 주문서가 가려지면 안 된다.
+          const free = seats.flatMap((order, slot) => (order ? [] : [slot]));
+          const slot = free.find((index) => stampedUntil[index] <= now) ?? free[0];
+          if (slot === undefined) continue;
+          if (stampedUntil[slot] > now) {
+            stampedUntil[slot] = 0;
+            cleared.push(slot);
+          }
+          seats[slot] = event.order;
+          moved = true;
+        } else if (event.type === "over") {
+          seats.fill(null);
+          moved = true;
+        } else if (event.type === "served" || event.type === "expired") {
+          const slot = seats.findIndex((order) => order?.id === event.orderId);
           if (slot < 0) continue;
-          const [order] = slots.splice(slot, 1);
-          added.push({ key: (ghostKey += 1), order, slot: Math.min(slot, 2), outcome: event.type, gained: event.type === "served" ? event.gained : 0 });
+          const order = seats[slot]!;
+          seats[slot] = null;
+          stampedUntil[slot] = performance.now() + GHOST_MS;
+          moved = true;
+          added.push({ key: (ghostKey += 1), order, slot, outcome: event.type, gained: event.type === "served" ? event.gained : 0, compact: false });
         }
       }
+      if (moved) setPlaced(Object.fromEntries(seats.flatMap((order, slot) => (order ? [[order.id, slot]] : []))));
+      const shrink = (ghost: Ghost) => (cleared.includes(ghost.slot) ? { ...ghost, compact: true } : ghost);
+      if (cleared.length > 0) setGhosts((list) => list.map(shrink));
       if (added.length === 0) return;
-      setGhosts((list) => [...list, ...added]);
+      // 같은 순간에 나가고 들어온 칸이면 처음부터 작은 도장으로 찍는다.
+      const fresh = added.map(shrink);
+      setGhosts((list) => [...list, ...fresh]);
       const timer = setTimeout(() => {
         timers.delete(timer);
-        setGhosts((list) => list.filter((ghost) => !added.includes(ghost)));
+        setGhosts((list) => list.filter((ghost) => !fresh.some((one) => one.key === ghost.key)));
       }, GHOST_MS);
       timers.add(timer);
     });
@@ -136,7 +164,7 @@ export function Orders() {
     <div className="relative">
       <div className="grid h-[112px] grid-cols-3 gap-2 px-3 pt-2 pb-1">
         {orders.map((order) => (
-          <OrderTicket key={order.id} order={order} tick={tick} />
+          <OrderTicket key={order.id} order={order} tick={tick} slot={placed[order.id]} />
         ))}
       </div>
       <div className="pointer-events-none absolute inset-0 grid grid-cols-3 gap-2 px-3 pt-2 pb-1" aria-hidden>
@@ -148,7 +176,8 @@ export function Orders() {
   );
 }
 
-type Ghost = { key: number; order: Order; slot: number; outcome: "served" | "expired"; gained: number };
+/** compact는 그 칸에 새 주문서가 들어온 경우다. 주문서를 가리지 않게 도장만 아래 모서리에 작게 걸친다. */
+type Ghost = { key: number; order: Order; slot: number; outcome: "served" | "expired"; gained: number; compact: boolean };
 let ghostKey = 0;
 const GHOST_MS = 850;
 
@@ -156,6 +185,13 @@ const GHOST_MS = 850;
 function GhostTicket({ ghost }: { ghost: Ghost }) {
   const menu = menuById(ghost.order.menuId);
   const served = ghost.outcome === "served";
+  if (ghost.compact) {
+    return (
+      <div className="stamp-fade relative z-10 flex items-end justify-center" style={{ gridColumnStart: ghost.slot + 1, gridRowStart: 1 }}>
+        <div className={`stamp stamp-in translate-y-1/2 bg-slip text-base whitespace-nowrap ${served ? "stamp-ok" : ""}`}>{served ? `완료! +${ghost.gained}` : "놓침"}</div>
+      </div>
+    );
+  }
   return (
     <div
       className={`relative flex flex-col items-center justify-center overflow-hidden rounded-lg border-3 ${
@@ -170,7 +206,7 @@ function GhostTicket({ ghost }: { ghost: Ghost }) {
   );
 }
 
-function OrderTicket({ order, tick }: { order: Order; tick: number }) {
+function OrderTicket({ order, tick, slot }: { order: Order; tick: number; slot: number | undefined }) {
   const menu = menuById(order.menuId);
   const ratio = Math.max((order.expiresAt - tick) / (order.expiresAt - order.spawnedAt), 0);
   const urgent = ratio < 0.3;
@@ -180,6 +216,8 @@ function OrderTicket({ order, tick }: { order: Order; tick: number }) {
       className={`ticket-in relative flex flex-col overflow-hidden rounded-lg border-3 bg-slip ${
         urgent ? "border-ketchup shadow-[0_4px_0_var(--color-ketchup)]" : "border-ink shadow-[0_4px_0_var(--color-ink)]"
       }`}
+    
+      style={slot === undefined ? undefined : { gridColumnStart: slot + 1, gridRowStart: 1 }}
     >
       {/* 주문서 머리: 빨간 줄무늬 띠에 메뉴 이름을 적는다. 이름 줄을 따로 두지 않아 그림 자리가 넓다. */}
       <div className={`ticket-band truncate px-2 py-1 leading-tight text-slip ${menu.name.length > 6 ? "text-sm tracking-tight" : "text-base"}`}>{menu.name}</div>
