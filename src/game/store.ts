@@ -7,7 +7,9 @@ import { DEFAULT_DIFFICULTY, RUN_TICKS, TICKS_PER_SECOND } from "@/core/rules";
 import { TOOLS } from "@/core/types";
 import type { Difficulty, GameEvent, GameState, InputRecord, Tool } from "@/core/types";
 import { requestRun, submitRun } from "./api";
-import { identity, retryRegistration } from "./profile";
+import { forgetPlayer, identity, retryRegistration } from "./profile";
+import { useReviewBook } from "./reviewBook";
+import { pickReview, starsOf } from "./reviews";
 
 export type Phase = "ready" | "playing" | "over";
 
@@ -68,6 +70,12 @@ type Store = {
   toLobby: () => void;
   /** 이번 판에서 완벽 판정으로 뒤집은 횟수. 결과 화면에만 쓴다. */
   perfects: number;
+  /** 이번 판에서 태운 토스트 수와, 맞는 주문이 없어 버려진 토스트 수. 손님 평가에 쓴다. */
+  burnts: number;
+  wastes: number;
+  /** 이번 판에 받은 손님 평가의 번호와, 처음 받은 평가인지 */
+  review: string | null;
+  reviewIsNew: boolean;
   /** 플레이 중 단계별 안내를 보여 줄지 */
   guide: boolean;
   setGuide: (on: boolean) => void;
@@ -173,14 +181,25 @@ export const useGame = create<Store>((set, get) => ({
     set({ starting: true });
     // 서버에 닿지 못해 이 기기에만 저장된 닉네임이 있으면 먼저 등록해 본다.
     await retryRegistration();
-    const run = await requestRun(get().difficulty, identity());
+    let run = await requestRun(get().difficulty, identity());
+    if (run === "unknown-player") {
+      // 서버에서 지워진 플레이어다. 같은 닉네임과 동네로 다시 등록하고 한 번 더 요청한다.
+      forgetPlayer();
+      await retryRegistration();
+      run = await requestRun(get().difficulty, identity());
+    }
+    const issued = run && run !== "unknown-player" ? run : null;
     set({ starting: false });
-    get().start(run?.seed, run?.runId ?? null);
+    get().start(issued?.seed, issued?.runId ?? null);
   },
   toLobby: () => {
     if (get().phase === "over") set({ phase: "ready", selected: null });
   },
   perfects: 0,
+  burnts: 0,
+  wastes: 0,
+  review: null,
+  reviewIsNew: false,
   guide: loadGuide(),
   setGuide: (on) => {
     saveGuide(on);
@@ -204,7 +223,7 @@ export const useGame = create<Store>((set, get) => ({
 
   start: (seed = randomSeed(), runId = null) => {
     const game = createGame(seed, get().difficulty);
-    set({ phase: "playing", game, selected: null, inputs: [], perfects: 0, startedAt: performance.now(), runId, record: "none", ranked: false });
+    set({ phase: "playing", game, selected: null, inputs: [], perfects: 0, burnts: 0, wastes: 0, review: null, reviewIsNew: false, startedAt: performance.now(), runId, record: "none", ranked: false });
     emit(
       game.orders.map((order) => ({ type: "ordered", order })),
       game,
@@ -218,8 +237,21 @@ export const useGame = create<Store>((set, get) => ({
     if (target <= game.tick) return;
 
     const result = advanceTo(game, target);
-    set({ game: result.state, phase: result.state.over ? "over" : "playing" });
+    const burnt = result.events.filter((event) => event.type === "burnt").length;
+    set({ game: result.state, phase: result.state.over ? "over" : "playing", burnts: get().burnts + burnt });
     emit(result.events, result.state);
+
+    if (result.state.over) {
+      // 손님 한 명이 평가를 남긴다. 처음 받은 평가면 도감에 새로 쌓인다.
+      const { served, missed, maxCombo, score, difficulty, seed } = result.state;
+      const book = useReviewBook.getState();
+      const review = pickReview(
+        { served, missed, maxCombo, score, difficulty, perfects: get().perfects, burnts: get().burnts, wastes: get().wastes, stars: starsOf(served, missed) },
+        seed,
+        new Set(book.collected),
+      );
+      set({ review: review.id, reviewIsNew: book.collect(review.id) });
+    }
 
     if (result.state.over && get().guide && result.state.served >= GUIDE_GRADUATE) get().setGuide(false);
 
@@ -265,7 +297,7 @@ export const useGame = create<Store>((set, get) => ({
 
 /** 규칙에 입력 한 건을 넣고, 상태를 바꾼 입력만 기록한다. 거절된 입력은 다시 돌려도 결과에 영향이 없다. */
 function apply(cell: number, tool: Tool) {
-  const { game, inputs, perfects } = useGame.getState();
+  const { game, inputs, perfects, wastes } = useGame.getState();
   const result = act(game, cell, tool);
   if (result.state !== game) {
     const perfect = result.events.some((event) => event.type === "flipped" && event.timing === "perfect");
@@ -273,6 +305,7 @@ function apply(cell: number, tool: Tool) {
       game: result.state,
       inputs: [...inputs, [game.tick, cell, TOOLS.indexOf(tool)]],
       perfects: perfects + (perfect ? 1 : 0),
+      wastes: wastes + result.events.filter((event) => event.type === "wasted").length,
     });
   }
   emit(result.events, result.state);

@@ -18,9 +18,13 @@ async function post(path: string, body: unknown, timeoutMs: number): Promise<{ s
 
 export type Identity = { playerId: string; deviceToken: string };
 
-/** 판을 시작한다고 알리고 시드를 받는다. 오래 기다리게 하지 않는다. */
-export async function requestRun(difficulty: Difficulty, identity: Identity | null): Promise<{ runId: string; seed: number } | null> {
-  const result = await post("/api/runs", { difficulty, ...identity }, 1500);
+/**
+ * 판을 시작한다고 알리고 시드를 받는다. 오래 기다리게 하지 않는다.
+ * 서버가 이 플레이어를 모르면 "unknown-player"를 돌려준다 (서버에서 지워진 경우).
+ */
+export async function requestRun(difficulty: Difficulty, identity: Identity | null): Promise<{ runId: string; seed: number } | "unknown-player" | null> {
+  const result = await post("/api/runs", { difficulty, ...identity }, 2500);
+  if (result?.status === 403) return "unknown-player";
   if (result?.status !== 201) return null;
   const { runId, seed } = result.body;
   return typeof runId === "string" && typeof seed === "number" ? { runId, seed } : null;
@@ -44,13 +48,14 @@ export async function submitRun(runId: string, inputs: readonly InputRecord[]): 
   return { saved: false, reason: "offline" };
 }
 
-export type RegisterResult = { ok: true; playerId: string; claimed: boolean } | { ok: false; reason: "offline" | "not-ready" | "rejected"; detail?: string };
+export type RegisterResult = { ok: true; playerId: string; claimed: boolean } | { ok: false; reason: "offline" | "not-ready" | "busy" | "rejected"; detail?: string };
 
 /** 닉네임과 동네를 등록한다. claimRunId를 주면 방금 끝낸 판이 이 이름으로 올라간다. */
 export async function registerPlayer(nickname: string, districtCode: string, deviceToken: string, claimRunId: string | null): Promise<RegisterResult> {
   const result = await post("/api/players", { nickname, districtCode, deviceToken, ...(claimRunId ? { claimRunId } : {}) }, 8000);
   if (!result) return { ok: false, reason: "offline" };
   if (result.status === 503) return { ok: false, reason: "not-ready" };
+  if (result.status === 429) return { ok: false, reason: "busy" };
   if (result.status !== 201 || typeof result.body.playerId !== "string") return { ok: false, reason: "rejected", detail: String(result.body.detail ?? result.body.error ?? "") };
   return { ok: true, playerId: result.body.playerId, claimed: result.body.claimed === true };
 }

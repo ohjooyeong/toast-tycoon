@@ -60,6 +60,11 @@ export type Store = {
   finishRun(id: string, result: Pick<Run, "submittedAt" | "status" | "score" | "served" | "maxCombo">): Promise<boolean>;
   /** 주인이 없는 판에만 주인을 적는다. */
   claimRun(id: string, playerId: string): Promise<boolean>;
+  /**
+   * 횟수 제한. key의 횟수를 하나 올리고, 이번 구간(windowSeconds)에 limit번을 넘지 않았으면 true다.
+   * 구간은 시계에 맞춰 끊는다 (10분 구간이면 매시 0분, 10분, 20분…).
+   */
+  hit(key: string, windowSeconds: number, limit: number, now: number): Promise<boolean>;
   rankPlayers(query: PlayerRankQuery): Promise<PlayerRank[]>;
   rankDistricts(query: DistrictRankQuery): Promise<DistrictRank[]>;
 };
@@ -67,7 +72,14 @@ export type Store = {
 export function createMemoryStore(): Store {
   const players = new Map<string, Player>();
   const runs = new Map<string, Run>();
+  const hits = new Map<string, number>();
   return {
+    async hit(key, windowSeconds, limit, now) {
+      const bucket = `${key}:${Math.floor(now / 1000 / windowSeconds)}`;
+      const count = (hits.get(bucket) ?? 0) + 1;
+      hits.set(bucket, count);
+      return count <= limit;
+    },
     async createPlayer(player) {
       players.set(player.id, player);
     },

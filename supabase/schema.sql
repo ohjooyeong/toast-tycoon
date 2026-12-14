@@ -110,3 +110,43 @@ revoke execute on function public.rank_players(text, text, text, uuid, integer) 
 revoke execute on function public.rank_districts(text, text, text, integer) from public, anon, authenticated;
 grant execute on function public.rank_players(text, text, text, uuid, integer) to service_role;
 grant execute on function public.rank_districts(text, text, text, integer) to service_role;
+
+-- 횟수 제한. 같은 곳(IP의 해시)에서 판 시작과 닉네임 만들기를 너무 자주 하면 서버가 거절한다.
+-- key는 "종류:보낸 곳:구간 번호"다. IP 자체는 저장하지 않는다.
+create table if not exists public.rate_hits (
+  key text primary key,
+  count integer not null default 1,
+  expires_at timestamptz not null
+);
+
+create index if not exists rate_hits_expires_at_idx on public.rate_hits (expires_at);
+
+alter table public.rate_hits enable row level security;
+revoke all on public.rate_hits from anon, authenticated;
+grant select, insert, update, delete on public.rate_hits to service_role;
+
+-- 횟수를 하나 올리고 올린 뒤의 횟수를 돌려준다. 한 문장이라 동시에 불러도 숫자가 어긋나지 않는다.
+-- 부를 때마다 지난 구간의 줄을 조금씩 지운다.
+create or replace function public.hit_rate_limit(p_key text, p_expires_at timestamptz)
+returns integer
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  hits integer;
+begin
+  delete from public.rate_hits
+  where key in (select key from public.rate_hits where expires_at < now() limit 50);
+
+  insert into public.rate_hits as r (key, expires_at)
+  values (p_key, p_expires_at)
+  on conflict (key) do update set count = r.count + 1
+  returning r.count into hits;
+
+  return hits;
+end;
+$$;
+
+revoke execute on function public.hit_rate_limit(text, timestamptz) from public, anon, authenticated;
+grant execute on function public.hit_rate_limit(text, timestamptz) to service_role;

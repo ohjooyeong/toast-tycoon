@@ -100,11 +100,72 @@ export function Orders() {
   // 대기 시간 막대는 0.2초마다 갱신하고 그 사이는 CSS가 이어 준다.
   const tick = useGame((s) => s.game.tick - (s.game.tick % TIMER_STEP));
 
+  // 나가거나 놓친 주문서는 바로 사라지지 않고, 도장이 찍힌 채 잠깐 그 자리에 남았다가 빠진다.
+  const [ghosts, setGhosts] = useState<Ghost[]>([]);
+  useEffect(() => {
+    // 주문서가 놓인 순서. 규칙의 주문 목록과 같은 순서로 따라간다.
+    let slots: Order[] = [];
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const off = onGameEvents((events) => {
+      const added: Ghost[] = [];
+      for (const event of events) {
+        if (event.type === "ordered") slots = [...slots.filter((order) => order.id !== event.order.id), event.order];
+        else if (event.type === "over") slots = [];
+        else if (event.type === "served" || event.type === "expired") {
+          const slot = slots.findIndex((order) => order.id === event.orderId);
+          if (slot < 0) continue;
+          const [order] = slots.splice(slot, 1);
+          added.push({ key: (ghostKey += 1), order, slot: Math.min(slot, 2), outcome: event.type, gained: event.type === "served" ? event.gained : 0 });
+        }
+      }
+      if (added.length === 0) return;
+      setGhosts((list) => [...list, ...added]);
+      const timer = setTimeout(() => {
+        timers.delete(timer);
+        setGhosts((list) => list.filter((ghost) => !added.includes(ghost)));
+      }, GHOST_MS);
+      timers.add(timer);
+    });
+    return () => {
+      off();
+      timers.forEach(clearTimeout);
+    };
+  }, []);
+
   return (
-    <div className="grid h-[112px] grid-cols-3 gap-2 px-3 pt-2 pb-1">
-      {orders.map((order) => (
-        <OrderTicket key={order.id} order={order} tick={tick} />
-      ))}
+    <div className="relative">
+      <div className="grid h-[112px] grid-cols-3 gap-2 px-3 pt-2 pb-1">
+        {orders.map((order) => (
+          <OrderTicket key={order.id} order={order} tick={tick} />
+        ))}
+      </div>
+      <div className="pointer-events-none absolute inset-0 grid grid-cols-3 gap-2 px-3 pt-2 pb-1" aria-hidden>
+        {ghosts.map((ghost) => (
+          <GhostTicket key={ghost.key} ghost={ghost} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+type Ghost = { key: number; order: Order; slot: number; outcome: "served" | "expired"; gained: number };
+let ghostKey = 0;
+const GHOST_MS = 850;
+
+/** 방금 나갔거나 놓친 주문서. 나간 것은 초록 도장이 찍혀 위로 빠지고, 놓친 것은 빨간 도장이 찍혀 떨어진다. */
+function GhostTicket({ ghost }: { ghost: Ghost }) {
+  const menu = menuById(ghost.order.menuId);
+  const served = ghost.outcome === "served";
+  return (
+    <div
+      className={`relative flex flex-col items-center justify-center overflow-hidden rounded-lg border-3 ${
+        served ? "ticket-served border-leaf bg-[#eaf6e4] shadow-[0_4px_0_var(--color-leaf)]" : "ticket-missed border-ketchup bg-[#fbe3de] shadow-[0_4px_0_var(--color-ketchup)]"
+      }`}
+      style={{ gridColumnStart: ghost.slot + 1, gridRowStart: 1 }}
+    >
+      <div className="max-w-full truncate px-1 text-sm text-ink/70">{menu.name}</div>
+      <div className={`stamp stamp-in mt-0.5 text-2xl ${served ? "stamp-ok" : ""}`}>{served ? "완료!" : "놓침"}</div>
+      {served && <div className="mt-1 font-sign text-xl leading-none text-leaf">+{ghost.gained}</div>}
     </div>
   );
 }
@@ -176,10 +237,14 @@ export function Notice() {
       timer = setTimeout(() => setNote(null), 900);
     };
 
+    // 주문 번호로 메뉴 이름을 찾는다. 나간 주문은 규칙의 주문 목록에서 이미 빠져 있다.
+    const menuOf = new Map<number, string>();
     const off = onGameEvents((events) => {
       for (const event of events) {
-        // 점수와 뒤집기 판정은 그 칸 위에 뜬다 (game/Effects). 여기서는 판 전체의 소식만 알린다.
-        if (event.type === "served" && event.bonus > 0) show(`${event.combo}연속! 보너스 +${event.bonus}`, "good");
+        if (event.type === "ordered") menuOf.set(event.order.id, menuById(event.order.menuId).name);
+        // 점수와 뒤집기 판정은 그 칸 위에 뜬다 (game/Effects). 여기서는 판 전체의 소식을 알린다.
+        else if (event.type === "served" && event.bonus > 0) show(`${event.combo}연속! 보너스 +${event.bonus}`, "good");
+        else if (event.type === "served") show(`${menuOf.get(event.orderId) ?? "주문"} 나갔어요!`, "good");
         else if (event.type === "rejected" && REJECT_MESSAGE[event.reason]) show(REJECT_MESSAGE[event.reason], "bad");
         else if (event.type === "wasted") show("맞는 주문이 없어요", "bad");
         else if (event.type === "expired") show("주문을 놓쳤어요", "bad");

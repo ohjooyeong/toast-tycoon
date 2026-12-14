@@ -6,11 +6,14 @@ import { useEffect, useState } from "react";
 import { fetchRank } from "@/game/api";
 import { DIFFICULTY_LABEL } from "@/game/labels";
 import { useProfile } from "@/game/profile";
+import { useReviewBook } from "@/game/reviewBook";
+import { REVIEWS, reviewById, starsOf } from "@/game/reviews";
 import { shareResult } from "@/game/share";
 import { useGame } from "@/game/store";
 import { districtLabel } from "@/meta/districts";
 import { ProfileForm } from "./ProfileForm";
 import { RankPanel } from "./RankPanel";
+import { ReviewNote } from "./ReviewBook";
 import { BOARD, Screen, StartButton, SubButton, TextButton } from "./menu";
 
 type Standing = { national: number | null; local: number | null };
@@ -23,6 +26,9 @@ export function ResultScreen() {
   const profile = useProfile((s) => s.profile);
   const standing = useStanding();
   const [shared, setShared] = useState("");
+  const review = reviewById(useGame((s) => s.review));
+  const reviewIsNew = useGame((s) => s.reviewIsNew);
+  const collected = useReviewBook((s) => s.collected.length);
 
   if (view === "rank") {
     return (
@@ -99,6 +105,17 @@ export function ResultScreen() {
         </div>
       </section>
 
+      {/* 손님 한 명이 남긴 평가. 쪽지처럼 살짝 기울여 붙인다. */}
+      {review && (
+        <div className="relative mt-6">
+          <ReviewNote review={review} />
+          {reviewIsNew && <span className="stamp stamp-in absolute -top-3 -right-1 bg-slip text-base">새 평가!</span>}
+          <p className="mt-2 text-sm text-ink/70">
+            손님 평가 도감 {collected}/{REVIEWS.length}
+          </p>
+        </div>
+      )}
+
       <RecordLine />
 
       <div className="mt-6 space-y-4">
@@ -117,12 +134,6 @@ export function ResultScreen() {
       </div>
     </Screen>
   );
-}
-
-/** 별 0~3개. 놓친 주문이 없으면 3개, 두 건까지는 2개, 그보다 많으면 1개. 하나도 못 내보냈으면 0개. */
-export function starsOf(served: number, missed: number): number {
-  if (served === 0) return 0;
-  return missed === 0 ? 3 : missed <= 2 ? 2 : 1;
 }
 
 function standingText(standing: Standing | null, districtCode: string | null): string {

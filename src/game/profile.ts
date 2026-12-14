@@ -51,7 +51,7 @@ export const useProfile = create<ProfileStore>((set, get) => ({
     const deviceToken = get().profile?.deviceToken ?? newToken();
     const result = await registerPlayer(nickname, districtCode, deviceToken, claimRunId);
     // 서버가 거절한 이름은 저장하지 않는다. 서버에 닿지 못했을 때는 이 기기에만 둔다.
-    if (result.ok || result.reason !== "rejected") {
+    if (result.ok || result.reason === "offline" || result.reason === "not-ready") {
       const profile = { nickname, districtCode, deviceToken, playerId: result.ok ? result.playerId : null };
       save(profile);
       set({ profile });
@@ -64,6 +64,15 @@ export const useProfile = create<ProfileStore>((set, get) => ({
 export function identity(): Identity | null {
   const profile = useProfile.getState().profile;
   return profile?.playerId ? { playerId: profile.playerId, deviceToken: profile.deviceToken } : null;
+}
+
+/** 서버가 이 플레이어를 모른다고 하면 번호만 버린다. 닉네임과 동네는 남아서 다음 등록에 다시 쓰인다. */
+export function forgetPlayer(): void {
+  const profile = useProfile.getState().profile;
+  if (!profile?.playerId) return;
+  const next = { ...profile, playerId: null };
+  save(next);
+  useProfile.setState({ profile: next });
 }
 
 /** 이 기기에만 저장된 프로필이 있으면 서버 등록을 다시 시도한다. */

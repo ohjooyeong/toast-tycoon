@@ -108,6 +108,13 @@ export function createSupabaseStore(url: string, secretKey: string): Store {
       const rows = check(await db.from("runs").update({ player_id: playerId }).eq("id", id).is("player_id", null).select("id"));
       return (rows?.length ?? 0) > 0;
     },
+    async hit(key, windowSeconds, limit, now) {
+      // 횟수를 올리고 세는 일을 DB 함수 하나가 한 번에 한다. 서버가 여러 대여도 같은 숫자를 본다.
+      const bucket = Math.floor(now / 1000 / windowSeconds);
+      const expiresAt = iso((bucket + 1) * windowSeconds * 1000);
+      const count = check(await db.rpc("hit_rate_limit", { p_key: `${key}:${bucket}`, p_expires_at: expiresAt })) as number | null;
+      return Number(count ?? 0) <= limit;
+    },
     // 순위 계산은 DB 함수(supabase/schema.sql의 rank_players, rank_districts)가 한다.
     async rankPlayers({ season, difficulty, districtCode, playerId, limit }) {
       const rows = check(await db.rpc("rank_players", { p_season: season, p_difficulty: difficulty, p_district: districtCode, p_player: playerId, p_limit: limit })) as PlayerRankRow[] | null;

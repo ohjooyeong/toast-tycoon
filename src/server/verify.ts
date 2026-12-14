@@ -7,8 +7,11 @@ import type { Difficulty } from "@/core/types";
 export const SUBMIT_WINDOW = {
   /** 판은 60초다. 시작을 발급받고 이보다 일찍 제출하면 끝까지 한 판이 아니다. 시계 오차로 1초를 봐준다. */
   minSeconds: RUN_SECONDS - 1,
-  /** 느린 통신과 다시 보내기를 감안해 끝난 뒤 5분까지 받는다. */
-  maxSeconds: RUN_SECONDS + 300,
+  /**
+   * 끝난 뒤 15초까지만 받는다. 느린 통신과 다시 보내기를 위한 여유다.
+   * 넉넉하게 두면 게임 시계를 늦춰 천천히 한 판이 통과한다. 15초면 늦춰 봐야 1.25배다.
+   */
+  maxSeconds: RUN_SECONDS + 15,
 } as const;
 
 export type Verdict =

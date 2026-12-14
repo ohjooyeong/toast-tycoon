@@ -1,6 +1,6 @@
 // Route Handler들이 같이 쓰는 도우미.
 
-import { NOT_READY } from "@/server/api";
+import { NOT_READY, clientKey } from "@/server/api";
 import type { ApiResult } from "@/server/api";
 import { getStore } from "@/server/store";
 import type { Store } from "@/server/store";
@@ -18,8 +18,10 @@ async function readJson(request: Request): Promise<unknown> {
 }
 
 /** 저장소와 본문을 준비해 처리 함수에 넘기고, 결과를 응답으로 바꾼다. */
-export async function respond(request: Request, handle: (store: Store, body: unknown, now: number) => Promise<ApiResult>): Promise<Response> {
+export async function respond(request: Request, handle: (store: Store, body: unknown, now: number, client: string | null) => Promise<ApiResult>): Promise<Response> {
   const store = getStore();
-  const result = store ? await handle(store, await readJson(request), Date.now()) : NOT_READY;
+  // Vercel은 요청을 보낸 곳의 IP를 x-forwarded-for의 첫 값으로 넘겨준다. 횟수 제한에만 쓴다.
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip");
+  const result = store ? await handle(store, await readJson(request), Date.now(), clientKey(ip)) : NOT_READY;
   return Response.json(result.body, { status: result.status, headers: { "Cache-Control": "no-store" } });
 }

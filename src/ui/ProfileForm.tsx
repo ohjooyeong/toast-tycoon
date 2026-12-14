@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { useProfile } from "@/game/profile";
 import { REGIONS, districtCode } from "@/meta/districts";
-import { NICKNAME, NICKNAME_PROBLEM, checkNickname } from "@/meta/profile";
+import { NICKNAME, NICKNAME_PROBLEM, checkNickname, randomNickname } from "@/meta/profile";
 import type { NicknameProblem } from "@/meta/profile";
 
 const FIELD =
@@ -27,7 +27,8 @@ export function ProfileForm({ claimRunId, onDone, onCancel, title = "닉네임�
   const register = useProfile((s) => s.register);
 
   const [savedRegion, savedDistrict] = profile ? [profile.districtCode.split(" ")[0], profile.districtCode.split(" ").slice(1).join(" ")] : ["", ""];
-  const [nickname, setNickname] = useState(profile?.nickname ?? "");
+  // 처음 정하는 사람에게는 닉네임을 하나 지어서 채워 둔다. 그대로 써도 되고 고쳐도 된다.
+  const [nickname, setNickname] = useState(() => profile?.nickname ?? randomNickname());
   const [region, setRegion] = useState(savedRegion);
   const [district, setDistrict] = useState(savedDistrict);
   const [busy, setBusy] = useState(false);
@@ -45,6 +46,7 @@ export function ProfileForm({ claimRunId, onDone, onCancel, title = "닉네임�
     setBusy(false);
     if (result.ok) return onDone(result.claimed);
     // 서버에 닿지 못했거나 아직 랭킹이 열리지 않았으면 이 기기에만 저장된다.
+    if (result.reason === "busy") return setError("너무 여러 번 등록했어요. 잠시 뒤에 다시 해 주세요");
     if (result.reason !== "rejected") return onDone(false);
     setError(result.detail && result.detail in NICKNAME_PROBLEM ? NICKNAME_PROBLEM[result.detail as NicknameProblem] : "등록하지 못했어요. 다시 시도해 주세요");
   };
@@ -63,16 +65,28 @@ export function ProfileForm({ claimRunId, onDone, onCancel, title = "닉네임�
       <label className="mt-4 block text-base" htmlFor="nickname">
         닉네임 ({NICKNAME.min}~{NICKNAME.max}자, 한글·영문·숫자)
       </label>
-      <input
-        id="nickname"
-        className={`mt-1 ${FIELD}`}
-        value={nickname}
-        onChange={(event) => setNickname(event.target.value)}
-        maxLength={NICKNAME.max * 2}
-        autoComplete="nickname"
-        enterKeyHint="done"
-        spellCheck={false}
-      />
+      <div className="mt-1 flex gap-2">
+        <input
+          id="nickname"
+          className={`min-w-0 flex-1 ${FIELD}`}
+          value={nickname}
+          onChange={(event) => setNickname(event.target.value)}
+          maxLength={NICKNAME.max * 2}
+          autoComplete="nickname"
+          enterKeyHint="done"
+          spellCheck={false}
+        />
+        <button
+          type="button"
+          onClick={() => {
+            setNickname(randomNickname());
+            setError("");
+          }}
+          className="h-12 shrink-0 rounded-lg border-3 border-ink bg-slip px-3 text-base focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ketchup"
+        >
+          다시 뽑기
+        </button>
+      </div>
 
       <label className="mt-3 block text-base" htmlFor="region">
         동네

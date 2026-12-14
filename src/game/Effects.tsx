@@ -1,10 +1,10 @@
 "use client";
 
-// 손맛을 살리는 효과. 칸 위로 떠오르는 점수와 판정 글자, 튀는 불티.
+// 손맛을 살리는 효과. 칸 위로 떠오르는 점수와 판정 글자, 튀는 불티, 퍼지는 고리.
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CanvasTexture, Color, SRGBColorSpace } from "three";
+import { CanvasTexture, Color, DoubleSide, SRGBColorSpace } from "three";
 import type { Group, Mesh, MeshBasicMaterial, Sprite, SpriteMaterial } from "three";
 import { TIMING_LABEL } from "./labels";
 import { cellPosition } from "./layout";
@@ -19,8 +19,23 @@ const GREEN = "#4ade80";
 const RED = "#f87171";
 const GREY = "#d6d3d1";
 
+/** 글씨에 쓸 글꼴. 간판 글꼴을 받아 두었으면 그것을, 아니면 기본 글꼴을 쓴다. */
+let popupFont = "system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif";
+
 export function Effects() {
   const [popups, setPopups] = useState<Popup[]>([]);
+
+  // 간판 글꼴은 글자 묶음별로 필요할 때 받아 온다. 판정 글씨에 쓸 글자를 미리 받아 둔다.
+  useEffect(() => {
+    const sign = getComputedStyle(document.documentElement).getPropertyValue("--font-sign-src").trim();
+    if (!sign) return;
+    void document.fonts
+      .load(`84px ${sign}`, "완벽!좋아요늦었어요너무 일러요탔어요완성+0123456789")
+      .then(() => {
+        popupFont = `${sign}, ${popupFont}`;
+      })
+      .catch(() => undefined);
+  }, []);
 
   useEffect(
     () =>
@@ -33,9 +48,9 @@ export function Effects() {
         };
         for (const event of events) {
           // 연속으로 내보낼수록 점수 글씨가 계속 커진다.
-          if (event.type === "served") add(event.cell, `+${event.gained}`, event.combo >= 10 ? "#fb7185" : event.combo >= 5 ? "#fb923c" : GOLD, 1.2 + Math.min(event.combo, 30) * 0.045);
+          if (event.type === "served") add(event.cell, `+${event.gained}`, event.combo >= 10 ? "#ff7a45" : event.combo >= 5 ? "#ff9d3a" : GOLD, 1.5 + Math.min(event.combo, 30) * 0.045);
           else if (event.type === "flipped")
-            add(event.cell, TIMING_LABEL[event.timing], event.timing === "perfect" ? GREEN : event.timing === "good" ? "#fde68a" : GREY, event.timing === "perfect" ? 1.15 : 0.9);
+            add(event.cell, TIMING_LABEL[event.timing], event.timing === "perfect" ? GREEN : event.timing === "good" ? "#fde68a" : GREY, event.timing === "perfect" ? 1.6 : event.timing === "good" ? 1.15 : 0.9);
           else if (event.type === "rushed") add(event.cell, "너무 일러요", RED, 0.85);
           else if (event.type === "burnt") add(event.cell, "탔어요!", RED, 1.1);
         }
@@ -51,6 +66,7 @@ export function Effects() {
         <PopupText key={popup.id} popup={popup} onDone={() => setPopups((list) => list.filter((p) => p.id !== popup.id))} />
       ))}
       <Sparks />
+      <Rings />
     </>
   );
 }
@@ -67,12 +83,12 @@ function PopupText({ popup, onDone }: { popup: Popup; onDone: () => void }) {
     canvas.width = 384;
     canvas.height = 128;
     const ctx = canvas.getContext("2d")!;
-    ctx.font = "900 84px system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif";
+    ctx.font = `900 76px ${popupFont}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
-    ctx.lineWidth = 16;
-    ctx.strokeStyle = "rgba(20, 14, 10, 0.92)";
+    ctx.lineWidth = 18;
+    ctx.strokeStyle = "#1f2a44";
     ctx.strokeText(popup.text, 192, 68, 360);
     ctx.fillStyle = popup.color;
     ctx.fillText(popup.text, 192, 68, 360);
@@ -102,6 +118,65 @@ function PopupText({ popup, onDone }: { popup: Popup; onDone: () => void }) {
     <sprite ref={sprite} position={[popup.x, 0.55, popup.z]} renderOrder={20}>
       <spriteMaterial ref={material} map={texture} transparent depthTest={false} depthWrite={false} toneMapped={false} />
     </sprite>
+  );
+}
+
+const RING_COUNT = 6;
+const RING_SECONDS = 0.42;
+
+/** 주문이 나가거나 완벽하게 뒤집으면 그 칸에서 고리가 퍼져 나간다. 어느 칸에서 일어난 일인지 한눈에 보인다. */
+function Rings() {
+  const group = useRef<Group>(null);
+  const rings = useRef(Array.from({ length: RING_COUNT }, () => ({ age: 1, reach: 1 })));
+  const cursor = useRef(0);
+
+  useEffect(() => {
+    const colour = new Color();
+    const fire = (cell: number, color: string, reach: number) => {
+      const index = cursor.current;
+      cursor.current = (cursor.current + 1) % RING_COUNT;
+      const mesh = group.current?.children[index] as Mesh | undefined;
+      if (!mesh) return;
+      const [x, z] = cellPosition(cell);
+      mesh.position.set(x, 0.07, z);
+      (mesh.material as MeshBasicMaterial).color.copy(colour.set(color));
+      rings.current[index] = { age: 0, reach };
+    };
+    return onGameEvents((events) => {
+      for (const event of events) {
+        if (event.type === "served") fire(event.cell, GOLD, 3.4);
+        else if (event.type === "flipped" && event.timing === "perfect") fire(event.cell, GREEN, 2.4);
+        else if (event.type === "burnt") fire(event.cell, RED, 2);
+      }
+    });
+  }, []);
+
+  useFrame((_, delta) => {
+    const meshes = group.current?.children;
+    if (!meshes) return;
+    rings.current.forEach((ring, i) => {
+      const mesh = meshes[i] as Mesh;
+      if (ring.age >= 1) {
+        mesh.visible = false;
+        return;
+      }
+      ring.age = Math.min(ring.age + delta / RING_SECONDS, 1);
+      const eased = 1 - (1 - ring.age) ** 3;
+      mesh.visible = true;
+      mesh.scale.setScalar(0.6 + eased * ring.reach);
+      (mesh.material as MeshBasicMaterial).opacity = 1 - ring.age ** 2;
+    });
+  });
+
+  return (
+    <group ref={group}>
+      {Array.from({ length: RING_COUNT }, (_, i) => (
+        <mesh key={i} visible={false} rotation={[-Math.PI / 2, 0, 0]} renderOrder={14}>
+          <ringGeometry args={[0.2, 0.26, 40]} />
+          <meshBasicMaterial transparent depthTest={false} depthWrite={false} toneMapped={false} side={DoubleSide} />
+        </mesh>
+      ))}
+    </group>
   );
 }
 

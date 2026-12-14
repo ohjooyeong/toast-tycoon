@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { RUN_SECONDS } from "@/core/rules";
 import { playWithBot } from "@/core/testing";
 import { seasonOf } from "@/meta/season";
-import { createPlayer, getRank, startRun, submitRun } from "./api";
+import { RATE, clientKey, createPlayer, getRank, startRun, submitRun } from "./api";
 import { createMemoryStore } from "./store";
 import { SUBMIT_WINDOW } from "./verify";
 
@@ -198,5 +198,51 @@ describe("랭킹", () => {
     expect((await rank(store, { scope: "national", difficulty: "insane" })).status).toBe(400);
     expect((await rank(store, { scope: "district", district: "없는 동네" })).status).toBe(400);
     expect((await rank(store, { scope: "national", playerId: "x" })).status).toBe(400);
+  });
+});
+
+describe("치팅과 도배 막기", () => {
+  it("끝난 뒤 15초가 지난 제출은 받지 않는다", async () => {
+    const { store, runId, bot } = await startedRun();
+    expect(SUBMIT_WINDOW.maxSeconds).toBe(RUN_SECONDS + 15);
+    const late = await submitRun(store, runId, { inputs: bot.inputs }, T0 + (RUN_SECONDS + 16) * 1000);
+    expect(late.status).toBe(422);
+    expect(late.body.error).toBe("too-late");
+  });
+
+  it("같은 곳에서 판을 너무 자주 시작하면 거절하고, 다음 구간에는 다시 받는다", async () => {
+    const store = createMemoryStore();
+    const client = clientKey("203.0.113.7");
+    for (let i = 0; i < RATE.runs.limit; i++) expect((await startRun(store, { difficulty: "easy" }, T0, client)).status).toBe(201);
+    expect((await startRun(store, { difficulty: "easy" }, T0, client)).status).toBe(429);
+    // 다른 곳은 영향이 없다.
+    expect((await startRun(store, { difficulty: "easy" }, T0, clientKey("203.0.113.8"))).status).toBe(201);
+    expect((await startRun(store, { difficulty: "easy" }, T0 + RATE.runs.windowSeconds * 1000, client)).status).toBe(201);
+  });
+
+  it("같은 곳에서 닉네임을 너무 많이 만들면 거절한다", async () => {
+    const store = createMemoryStore();
+    const client = clientKey("203.0.113.7");
+    for (let i = 0; i < RATE.players.limit; i++) expect((await createPlayer(store, PLAYER, T0, client)).status).toBe(201);
+    expect((await createPlayer(store, PLAYER, T0, client)).status).toBe(429);
+  });
+
+  it("횟수를 세지 못하면 막지 않는다", async () => {
+    const store = { ...createMemoryStore(), hit: () => Promise.reject(new Error("down")) };
+    expect((await startRun(store, { difficulty: "easy" }, T0, "x")).status).toBe(201);
+  });
+
+  it("보낸 곳의 IP는 그대로 남기지 않는다", () => {
+    expect(clientKey("203.0.113.7")).not.toContain("203");
+    expect(clientKey(null)).toBeNull();
+  });
+
+  it("욕설이나 운영자인 척하는 닉네임은 거절한다", async () => {
+    const store = createMemoryStore();
+    for (const nickname of ["씨발놈", "FuckYou", "운영자", "Admin1"]) {
+      const result = await createPlayer(store, { ...PLAYER, nickname }, T0);
+      expect([result.status, result.body.detail]).toEqual([400, "banned"]);
+    }
+    expect((await createPlayer(store, { ...PLAYER, nickname: "토스트장인" }, T0)).status).toBe(201);
   });
 });

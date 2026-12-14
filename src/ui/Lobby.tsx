@@ -12,10 +12,14 @@ import { districtLabel } from "@/meta/districts";
 import { FoodIcon } from "./FoodIcon";
 import { ProfileForm } from "./ProfileForm";
 import { RankPanel } from "./RankPanel";
+import { ReviewBook } from "./ReviewBook";
+import { useReviewBook } from "@/game/reviewBook";
+import { REVIEWS } from "@/game/reviews";
 import { BOARD, FOCUS, Screen, StartButton, SubButton, Tag, TextButton } from "./menu";
 
 export function Lobby() {
-  const [view, setView] = useState<"home" | "profile" | "rank">("home");
+  const [view, setView] = useState<"home" | "profile" | "rank" | "book">("home");
+  const collected = useReviewBook((s) => s.collected.length);
   const difficulty = useGame((s) => s.difficulty);
   const setDifficulty = useGame((s) => s.setDifficulty);
   const guide = useGame((s) => s.guide);
@@ -28,6 +32,15 @@ export function Lobby() {
       <Screen>
         <div className={`my-auto p-5 ${BOARD}`}>
           <ProfileForm claimRunId={null} onDone={() => setView("home")} onCancel={() => setView("home")} />
+        </div>
+      </Screen>
+    );
+  }
+  if (view === "book") {
+    return (
+      <Screen>
+        <div className="my-auto">
+          <ReviewBook onClose={() => setView("home")} />
         </div>
       </Screen>
     );
@@ -71,7 +84,12 @@ export function Lobby() {
 
       <div className="mt-6 space-y-4">
         <StartButton>영업 시작</StartButton>
-        <SubButton onClick={() => setView("rank")}>이번 주 랭킹</SubButton>
+        <div className="grid grid-cols-2 gap-2.5">
+          <SubButton onClick={() => setView("rank")}>이번 주 랭킹</SubButton>
+          <SubButton onClick={() => setView("book")}>
+            평가 도감 {collected}/{REVIEWS.length}
+          </SubButton>
+        </div>
       </div>
 
       <KeyHelp />

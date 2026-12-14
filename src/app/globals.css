@@ -181,6 +181,63 @@ button.chunk:active:not(:disabled) {
   box-shadow: inset 0 0 0 2px #fffdf5, inset 0 0 0 3px #d9321f;
 }
 
+.stamp-ok {
+  border-color: #2f7d3b;
+  color: #2f7d3b;
+  box-shadow:
+    inset 0 0 0 2px #eaf6e4,
+    inset 0 0 0 3px #2f7d3b;
+}
+
+/* 나간 주문서: 도장이 찍힌 채 잠깐 있다가 위로 빠진다 */
+@keyframes ticket-served {
+  0% {
+    transform: scale(1.08);
+  }
+  15%,
+  60% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-120%) rotate(-4deg);
+    opacity: 0;
+  }
+}
+
+.ticket-served {
+  animation: ticket-served 0.85s ease-in both;
+}
+
+/* 놓친 주문서: 좌우로 떨다가 아래로 떨어진다 */
+@keyframes ticket-missed {
+  0%,
+  30% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  6%,
+  18% {
+    transform: translateX(-5px);
+  }
+  12%,
+  24% {
+    transform: translateX(5px);
+  }
+  65% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(40%) rotate(5deg);
+    opacity: 0;
+  }
+}
+
+.ticket-missed {
+  animation: ticket-missed 0.85s ease-in both;
+}
+
 @keyframes stamp-in {
   from {
     transform: rotate(-6deg) scale(2.2);
@@ -193,7 +250,9 @@ button.chunk:active:not(:disabled) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stamp-in {
+  .stamp-in,
+  .ticket-served,
+  .ticket-missed {
     animation: none;
   }
 }

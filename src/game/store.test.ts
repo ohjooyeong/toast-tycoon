@@ -92,4 +92,22 @@ describe("게임 저장소", () => {
     expect(useGame.getState().phase).toBe("over");
     expect(useGame.getState().inputs).toEqual([]);
   });
+
+  it("태운 토스트를 세고, 판이 끝나면 조건에 맞는 손님 평가를 고른다", () => {
+    const { start, tap, frame } = useGame.getState();
+    start(7);
+    const startedAt = useGame.getState().startedAt;
+    // 식빵 넷을 올려 두고 끝까지 내버려 둔다.
+    for (const cell of [0, 1, 2, 3]) tap(cell, startedAt + 100 + cell * 10);
+    frame(startedAt + 30_000);
+    expect(useGame.getState().burnts).toBe(4);
+    frame(startedAt + RUN_TICKS * MS_PER_TICK + 1);
+
+    const { phase, review, reviewIsNew, game } = useGame.getState();
+    expect(phase).toBe("over");
+    expect(game.served).toBe(0);
+    // 하나도 못 내보내고 넷을 태운 판에만 나오는 희귀 평가다.
+    expect(review).toBe("ghost");
+    expect(reviewIsNew).toBe(true);
+  });
 });
