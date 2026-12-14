@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Black_Han_Sans, Do_Hyeon } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 
 // 간판 글씨(제목, 점수)와 메뉴판 글씨(버튼, 이름표). 한글 글꼴은 글자 묶음별로 필요할 때 받아 온다.
@@ -27,10 +28,23 @@ export const viewport: Viewport = {
   themeColor: "#f7e9c9",
 };
 
+// GA4 측정 ID (G-로 시작). 비밀 값이 아니다. 없으면 지표 스크립트를 넣지 않는다.
+const GA_ID = /^G-[A-Z0-9]+$/.test(process.env.NEXT_PUBLIC_GA_ID ?? "") ? process.env.NEXT_PUBLIC_GA_ID : undefined;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ko" className={`h-full antialiased ${signFont.variable} ${menuFont.variable}`} style={{ colorScheme: "dark" }}>
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">
+        {children}
+        {GA_ID && (
+          <>
+            <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`} strategy="afterInteractive" />
+            <Script id="ga4" strategy="afterInteractive">
+              {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GA_ID}');`}
+            </Script>
+          </>
+        )}
+      </body>
     </html>
   );
 }

@@ -39,7 +39,7 @@ export function ReviewBook({ onClose }: { onClose: () => void }) {
         {collected.length}/{REVIEWS.length}개 모음. 영업이 끝날 때마다 손님 한 명이 평가를 남겨요.
       </p>
 
-      <ol className="mt-3 h-[26rem] space-y-2.5 overflow-y-auto overscroll-contain px-1 pt-1 pb-2">
+      <ol className="mt-3 h-[min(26rem,calc(100dvh-13rem))] space-y-2.5 overflow-y-auto overscroll-contain px-1 pt-1 pb-2">
         {/* 받은 평가를 위에, 못 받은 평가를 아래에 둔다. */}
         {[...REVIEWS.filter((review) => collected.includes(review.id)), ...REVIEWS.filter((review) => !collected.includes(review.id))].map((review) =>
           collected.includes(review.id) ? (

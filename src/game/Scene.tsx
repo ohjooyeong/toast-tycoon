@@ -11,6 +11,7 @@ import { Hands } from "./Hand";
 import { nextHint } from "./guide";
 import { GRILL_DEPTH, GRILL_WIDTH, cellPosition } from "./layout";
 import { useGame } from "./store";
+import { track } from "./analytics";
 
 const FOV = 38;
 /** 카메라가 철판을 바라보는 방향 (철판에서 카메라 쪽) */
@@ -67,6 +68,8 @@ export function Scene() {
       dpr={[1, 2]}
       camera={{ fov: FOV, near: 0.1, far: 50, position: [0, 5, 4] }}
       style={{ touchAction: "none" }}
+      // 3D 화면이 처음 그려질 준비가 됐다. 여기까지 못 오는 기기가 얼마나 되는지 본다.
+      onCreated={() => track("scene_ready")}
     >
       <color attach="background" args={["#1c1917"]} />
       <CameraRig />

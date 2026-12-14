@@ -4,6 +4,7 @@
 
 import { useEffect, useRef } from "react";
 import { Scene } from "@/game/Scene";
+import { attachAnalytics } from "@/game/analytics";
 import { useKeyboard } from "@/game/keys";
 import { attachSound } from "@/game/sound";
 import { onGameEvents, useGame } from "@/game/store";
@@ -18,6 +19,7 @@ export default function GameScreen() {
   const endPractice = useGame((s) => s.endPractice);
   useKeyboard();
   useEffect(() => attachSound(), []);
+  useEffect(() => attachAnalytics(), []);
 
   // 주문이 나가면 화면이 살짝 튀고, 태우거나 놓치면 좌우로 흔들린다.
   const stage = useRef<HTMLDivElement>(null);

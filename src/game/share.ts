@@ -1,6 +1,8 @@
 // 결과 공유. 결과 카드 그림을 만들어 휴대폰의 공유 창으로 보낸다.
 // 그림 공유가 안 되는 브라우저에서는 글과 주소만 보내고, 공유 창이 없으면 클립보드에 복사한다.
 
+import { SHARE_REF } from "./analytics";
+
 export type ShareInfo = {
   score: number;
   served: number;
@@ -175,7 +177,8 @@ export async function drawCard(info: ShareInfo, host: string): Promise<Blob | nu
 }
 
 export async function shareResult(info: ShareInfo): Promise<ShareOutcome> {
-  const url = location.origin;
+  // 공유로 들어온 방문을 셀 수 있게 표시를 붙인다.
+  const url = `${location.origin}/?ref=${SHARE_REF}`;
   const text = shareText(info);
   try {
     if (navigator.share) {

@@ -8,6 +8,7 @@ import { DIFFICULTY_LABEL } from "@/game/labels";
 import { useProfile } from "@/game/profile";
 import { useReviewBook } from "@/game/reviewBook";
 import { REVIEWS, reviewById, starsOf } from "@/game/reviews";
+import { track } from "@/game/analytics";
 import { shareResult } from "@/game/share";
 import { useGame } from "@/game/store";
 import { districtLabel } from "@/meta/districts";
@@ -62,6 +63,8 @@ export function ResultScreen() {
       district: profile ? districtLabel(profile.districtCode) : null,
       rank: rankText,
     });
+    // 공유 버튼을 누른 것과, 실제로 보냈는지(취소했는지)를 함께 남긴다.
+    track("share_click", { outcome, difficulty: game.difficulty });
     setShared({ shared: "", copied: "글과 주소를 복사했어요. 붙여 넣어 보내세요.", cancelled: "", failed: "공유하지 못했어요." }[outcome]);
   };
 

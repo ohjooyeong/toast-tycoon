@@ -10,6 +10,7 @@ import { useProfile } from "@/game/profile";
 import { useGame } from "@/game/store";
 import { districtLabel } from "@/meta/districts";
 import { FoodIcon } from "./FoodIcon";
+import { InfoPanel } from "./InfoPanel";
 import { ProfileForm } from "./ProfileForm";
 import { RankPanel } from "./RankPanel";
 import { ReviewBook } from "./ReviewBook";
@@ -18,7 +19,7 @@ import { REVIEWS } from "@/game/reviews";
 import { BOARD, FOCUS, Screen, StartButton, SubButton, Tag, TextButton } from "./menu";
 
 export function Lobby() {
-  const [view, setView] = useState<"home" | "profile" | "rank" | "book">("home");
+  const [view, setView] = useState<"home" | "profile" | "rank" | "book" | "info">("home");
   const collected = useReviewBook((s) => s.collected.length);
   const difficulty = useGame((s) => s.difficulty);
   const setDifficulty = useGame((s) => s.setDifficulty);
@@ -57,6 +58,15 @@ export function Lobby() {
       <Screen>
         <div className={`my-auto p-5 ${BOARD}`}>
           <ProfileForm claimRunId={null} onDone={() => setView("home")} onCancel={() => setView("home")} />
+        </div>
+      </Screen>
+    );
+  }
+  if (view === "info") {
+    return (
+      <Screen>
+        <div className="my-auto">
+          <InfoPanel onClose={() => setView("home")} />
         </div>
       </Screen>
     );
@@ -119,7 +129,7 @@ export function Lobby() {
 
       <KeyHelp />
 
-      <div className="mt-auto flex justify-center gap-2 pt-5">
+      <div className="mt-auto flex flex-wrap justify-center gap-x-2 pt-5">
         <TextButton onClick={startPractice}>연습하기</TextButton>
         <TextButton pressed={guide} onClick={() => setGuide(!guide)}>
           플레이 중 안내 {guide ? "켜짐" : "꺼짐"}
@@ -127,6 +137,7 @@ export function Lobby() {
         <TextButton pressed={sound} onClick={() => setSound(!sound)}>
           소리와 진동 {sound ? "켜짐" : "꺼짐"}
         </TextButton>
+        <TextButton onClick={() => setView("info")}>출처와 개인정보</TextButton>
       </div>
     </Screen>
   );
