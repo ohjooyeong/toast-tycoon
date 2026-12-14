@@ -108,7 +108,15 @@ function Art({ name }: { name: IconName }) {
   }
 }
 
-export function FoodIcon({ name, size = 32 }: { name: IconName; size?: number }) {
+/** fluid를 주면 놓인 줄의 너비를 나눠 갖고, max 크기까지만 커진다. */
+export function FoodIcon({ name, size = 32, fluid = false, max = 32 }: { name: IconName; size?: number; fluid?: boolean; max?: number }) {
+  if (fluid) {
+    return (
+      <svg viewBox="0 0 32 32" aria-hidden="true" className="h-auto min-w-0 flex-1" style={{ maxWidth: max }}>
+        <Art name={name} />
+      </svg>
+    );
+  }
   return (
     <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden="true" className="shrink-0">
       <Art name={name} />

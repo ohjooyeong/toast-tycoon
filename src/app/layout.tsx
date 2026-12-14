@@ -6,15 +6,25 @@ import "./globals.css";
 const signFont = Black_Han_Sans({ weight: "400", subsets: ["latin"], preload: false, variable: "--font-sign-src" });
 const menuFont = Do_Hyeon({ weight: "400", subsets: ["latin"], preload: false, variable: "--font-menu-src" });
 
+const TITLE = "일당백 토스트";
+const DESCRIPTION = "60초 한 판, 철판 앞에서 토스트 주문을 쳐내는 게임. 우리 동네 이름을 걸고 랭킹을 겨뤄 보세요.";
+
+// 공유 이미지 주소는 절대 주소여야 한다. Vercel이 알려 주는 운영 주소를 쓰고, 내 컴퓨터에서는 개발 서버 주소를 쓴다.
+const SITE = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000";
+
+// 아이콘과 공유 이미지는 이 폴더의 favicon.ico, icon.svg, apple-icon.png, opengraph-image.png에서 자동으로 붙는다.
 export const metadata: Metadata = {
-  title: "일당백 토스트",
-  description: "60초 동안 철판 앞에서 토스트 주문을 처리하는 모바일 웹게임",
+  metadataBase: new URL(SITE),
+  title: TITLE,
+  description: DESCRIPTION,
+  openGraph: { type: "website", locale: "ko_KR", siteName: TITLE, title: TITLE, description: DESCRIPTION, url: "/" },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#1c1917",
+  themeColor: "#f7e9c9",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

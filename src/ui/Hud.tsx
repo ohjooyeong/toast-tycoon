@@ -181,20 +181,22 @@ function OrderTicket({ order, tick }: { order: Order; tick: number }) {
         urgent ? "border-ketchup shadow-[0_4px_0_var(--color-ketchup)]" : "border-ink shadow-[0_4px_0_var(--color-ink)]"
       }`}
     >
-      {/* 주문서 머리: 빨간 줄무늬 띠와 주문 번호 */}
-      <div className="ticket-band flex items-center justify-between px-2 py-0.5 text-xs text-slip">
-        <span>주문</span>
-        <span className="tabular-nums">#{order.id}</span>
-      </div>
-      <div className="truncate px-2 pt-1 text-base leading-tight">{menu.name}</div>
-      {/* 올릴 것을 순서대로 그림으로 보여 준다. 소스는 모든 메뉴의 마무리다. */}
-      <div className="flex flex-1 flex-wrap content-center items-center gap-x-0.5 px-1.5">
-        {menu.toppings.map((topping) => (
-          <FoodIcon key={topping} name={topping} size={menu.toppings.length > 2 ? 21 : 26} />
-        ))}
-        <span className="px-0.5 text-xs text-ink/50">+</span>
-        <FoodIcon name="sauce" size={menu.toppings.length > 2 ? 21 : 26} />
-      </div>
+      {/* 주문서 머리: 빨간 줄무늬 띠에 메뉴 이름을 적는다. 이름 줄을 따로 두지 않아 그림 자리가 넓다. */}
+      <div className={`ticket-band truncate px-2 py-1 leading-tight text-slip ${menu.name.length > 6 ? "text-sm tracking-tight" : "text-base"}`}>{menu.name}</div>
+      {/* 그림이 넷까지는 한 줄에 놓고 너비에 맞춰 줄인다. 다섯부터는 작아져서 알아보기 어려우니 세 개씩 두 줄로 놓는다. */}
+      {menu.toppings.length >= 4 ? (
+        <div className="grid min-h-0 flex-1 grid-cols-[repeat(3,auto)] place-content-center gap-x-1 gap-y-0.5">
+          {[...menu.toppings, "sauce" as const].map((item) => (
+            <FoodIcon key={item} name={item} size={24} />
+          ))}
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1 items-center justify-center gap-px px-1.5">
+          {[...menu.toppings, "sauce" as const].map((item) => (
+            <FoodIcon key={item} name={item} fluid max={menu.toppings.length > 2 ? 26 : 30} />
+          ))}
+        </div>
+      )}
       <div className="mx-2 mb-1.5 h-2 overflow-hidden rounded-full bg-ink/15">
         <div
           className={`h-full origin-left rounded-full transition-transform duration-200 ease-linear ${urgent ? "bg-ketchup" : "bg-ink"}`}
