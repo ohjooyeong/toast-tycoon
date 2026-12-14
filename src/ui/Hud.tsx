@@ -9,8 +9,8 @@ import type { GameState, Order } from "@/core/types";
 import { nextHint } from "@/game/guide";
 import { REJECT_MESSAGE, TOOL_LABEL } from "@/game/labels";
 import { onGameEvents, useGame } from "@/game/store";
-import { CustomerFace, moodFor } from "./CustomerFace";
 import { FoodIcon } from "./FoodIcon";
+import { type Ghost, useSeats } from "./seats";
 
 export function ScoreBoard() {
   // 틱(초당 30번)이 아니라 초가 바뀔 때만 다시 그린다.
@@ -58,10 +58,10 @@ export function ScoreBoard() {
 }
 
 /**
- * 연속 기록. 눈이 가 있는 철판 바로 위에 크게 띄운다.
+ * 연속 기록. 눈이 가 있는 철판 바로 위, 조리대 뒤 모서리(top)에 걸쳐 크게 띄운다. 손님 얼굴은 가리지 않는다.
  * 연속 기록이 오를수록 글씨가 계속 커지고 주황에서 빨강으로 달아오른다.
  */
-export function ComboBadge() {
+export function ComboBadge({ top }: { top: number }) {
   const combo = useGame((s) => (s.phase === "playing" ? s.game.combo : 0));
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -74,10 +74,10 @@ export function ComboBadge() {
   const color = combo >= 15 ? "#ff5a3c" : combo >= 10 ? "#ff7a45" : combo >= 5 ? "#ff9d3a" : "#f2b01e";
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-1 flex justify-center">
+    <div className="pointer-events-none absolute inset-x-0 flex -translate-y-[45%] justify-center" style={{ top }}>
       <div
         className="transition-transform duration-200"
-        style={{ transform: `scale(${1 + Math.min(combo, 30) * 0.04})`, transformOrigin: "50% 0%" }}
+        style={{ transform: `scale(${1 + Math.min(combo, 30) * 0.04})`, transformOrigin: "50% 45%" }}
       >
         <div
           ref={ref}
@@ -106,67 +106,9 @@ export function Orders() {
   // 대기 시간 막대는 0.2초마다 갱신하고 그 사이는 CSS가 이어 준다.
   const tick = useGame((s) => s.game.tick - (s.game.tick % TIMER_STEP));
 
-  // 주문서는 한 번 놓인 칸을 끝까지 지킨다. 옆 주문이 나가도 당겨 앉지 않는다.
-  // 나가거나 놓친 주문서는 바로 사라지지 않고, 도장이 찍힌 채 잠깐 그 칸에 남았다가 빠진다.
-  const [placed, setPlaced] = useState<Readonly<Record<number, number>>>({});
-  const [ghosts, setGhosts] = useState<Ghost[]>([]);
-  useEffect(() => {
-    /** 칸마다 놓인 주문 */
-    const seats: (Order | null)[] = [null, null, null];
-    /** 칸마다 도장 찍힌 주문서가 남아 있는 시각 */
-    const stampedUntil = [0, 0, 0];
-    const timers = new Set<ReturnType<typeof setTimeout>>();
-    const off = onGameEvents((events) => {
-      const added: Ghost[] = [];
-      const cleared: number[] = [];
-      let moved = false;
-      for (const event of events) {
-        if (event.type === "ordered") {
-          // 1번 주문은 새 판의 첫 주문이다. 지난 판(건너뛴 연습 포함)의 자리를 비운다.
-          if (event.order.id === 1) seats.fill(null);
-          if (seats.some((order) => order?.id === event.order.id)) continue;
-          const now = performance.now();
-          // 빈 칸 중 도장이 남아 있지 않은 칸에 먼저 놓는다. 그런 칸이 없으면 도장을 작게 줄이고 놓는다. 새 주문서가 가려지면 안 된다.
-          const free = seats.flatMap((order, slot) => (order ? [] : [slot]));
-          const slot = free.find((index) => stampedUntil[index] <= now) ?? free[0];
-          if (slot === undefined) continue;
-          if (stampedUntil[slot] > now) {
-            stampedUntil[slot] = 0;
-            cleared.push(slot);
-          }
-          seats[slot] = event.order;
-          moved = true;
-        } else if (event.type === "over") {
-          seats.fill(null);
-          moved = true;
-        } else if (event.type === "served" || event.type === "expired") {
-          const slot = seats.findIndex((order) => order?.id === event.orderId);
-          if (slot < 0) continue;
-          const order = seats[slot]!;
-          seats[slot] = null;
-          stampedUntil[slot] = performance.now() + GHOST_MS;
-          moved = true;
-          added.push({ key: (ghostKey += 1), order, slot, outcome: event.type, gained: event.type === "served" ? event.gained : 0, compact: false });
-        }
-      }
-      if (moved) setPlaced(Object.fromEntries(seats.flatMap((order, slot) => (order ? [[order.id, slot]] : []))));
-      const shrink = (ghost: Ghost) => (cleared.includes(ghost.slot) ? { ...ghost, compact: true } : ghost);
-      if (cleared.length > 0) setGhosts((list) => list.map(shrink));
-      if (added.length === 0) return;
-      // 같은 순간에 나가고 들어온 칸이면 처음부터 작은 도장으로 찍는다.
-      const fresh = added.map(shrink);
-      setGhosts((list) => [...list, ...fresh]);
-      const timer = setTimeout(() => {
-        timers.delete(timer);
-        setGhosts((list) => list.filter((ghost) => !fresh.some((one) => one.key === ghost.key)));
-      }, GHOST_MS);
-      timers.add(timer);
-    });
-    return () => {
-      off();
-      timers.forEach(clearTimeout);
-    };
-  }, []);
+  // 자리는 손님과 함께 쓴다 (ui/seats).
+  const placed = useSeats((s) => s.placed);
+  const ghosts = useSeats((s) => s.ghosts);
 
   return (
     <div className="relative">
@@ -183,11 +125,6 @@ export function Orders() {
     </div>
   );
 }
-
-/** compact는 그 칸에 새 주문서가 들어온 경우다. 주문서를 가리지 않게 도장만 아래 모서리에 작게 걸친다. */
-type Ghost = { key: number; order: Order; slot: number; outcome: "served" | "expired"; gained: number; compact: boolean };
-let ghostKey = 0;
-const GHOST_MS = 850;
 
 /** 방금 나갔거나 놓친 주문서. 나간 것은 초록 도장이 찍혀 위로 빠지고, 놓친 것은 빨간 도장이 찍혀 떨어진다. */
 function GhostTicket({ ghost }: { ghost: Ghost }) {
@@ -208,7 +145,6 @@ function GhostTicket({ ghost }: { ghost: Ghost }) {
       style={{ gridColumnStart: ghost.slot + 1, gridRowStart: 1 }}
     >
       <div className="flex max-w-full items-center gap-1 px-1 text-sm text-ink/70">
-        <CustomerFace seed={ghost.order.id} mood={served ? "delighted" : "angry"} size={22} />
         <span className="truncate">{menu.name}</span>
       </div>
       <div className={`stamp stamp-in mt-0.5 text-2xl ${served ? "stamp-ok" : ""}`}>{served ? "완료!" : "놓침"}</div>
@@ -250,17 +186,14 @@ function OrderTicket({ order, tick, slot }: { order: Order; tick: number; slot: 
           </div>
         </div>
       </div>
-      {/* 기다리는 손님. 대기 시간이 줄수록 표정이 굳는다. 얼굴은 주문서 아래 모서리에 걸쳐서, 재료 그림을 가리지 않는다. */}
-      <div className="relative mr-2 mb-1.5 ml-[34px] h-2 rounded-full bg-ink/15">
+      {/* 남은 대기 시간. 손님은 철판 너머에 서 있다 (ui/Customers). */}
+      <div className="relative mx-2 mb-1.5 h-2 rounded-full bg-ink/15">
         <div className="h-full overflow-hidden rounded-full">
           <div
             className={`h-full origin-left rounded-full transition-transform duration-200 ease-linear ${urgent ? "bg-ketchup" : "bg-ink"}`}
             style={{ transform: `scaleX(${ratio})` }}
           />
         </div>
-      </div>
-      <div className="absolute -bottom-[18px] left-0.5 z-10 rounded-full bg-slip">
-        <CustomerFace seed={order.id} mood={moodFor(ratio)} size={32} />
       </div>
       <span className="sr-only">
         {menu.toppings.map((t) => TOOL_LABEL[t]).join(", ")}, 소스
@@ -302,8 +235,8 @@ function isMismatch(state: GameState, cell: number): boolean {
 const LATE_NOTES = 2;
 let lateNotes = 0;
 
-/** 방금 일어난 일을 철판 위에 잠깐 띄운다. */
-export function Notice() {
+/** 방금 일어난 일을 철판 위에 잠깐 띄운다. top은 조리대 뒤 모서리다. 손님 얼굴을 가리지 않게 그 아래에 띄운다. */
+export function Notice({ top }: { top: number }) {
   const [note, setNote] = useState<Note | null>(null);
 
   useEffect(() => {
@@ -346,7 +279,7 @@ export function Notice() {
 
   // 알림 영역은 늘 두어야 화면 낭독기가 새 문구를 읽는다.
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-[4.5rem] flex justify-center" aria-live="polite">
+    <div className="pointer-events-none absolute inset-x-0 flex justify-center" style={{ top: top + 22 }} aria-live="polite">
       {note ? (
         <div
           key={note.id}

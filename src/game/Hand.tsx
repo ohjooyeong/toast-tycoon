@@ -26,13 +26,13 @@ const HAND_SCALE = 4.6;
 const HANDS: Record<Side, { url: string; rest: Vector3; shoulderX: number; turn: Quaternion }> = {
   left: {
     url: "/models/hands/left.glb",
-    rest: new Vector3(-1.3, 0.5, 2.05),
+    rest: new Vector3(-1.3, 0.5, 1.8),
     shoulderX: -1.8,
     turn: new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(0, -1, 0), new Vector3(0, 0, 1), new Vector3(-1, 0, 0))),
   },
   right: {
     url: "/models/hands/right.glb",
-    rest: new Vector3(1.3, 0.5, 2.05),
+    rest: new Vector3(1.3, 0.5, 1.8),
     shoulderX: 1.8,
     turn: new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(0, 1, 0), new Vector3(0, 0, 1), new Vector3(1, 0, 0))),
   },
@@ -41,6 +41,12 @@ const SHOULDER_Z = 7;
 const SKIN = "#e2a987";
 // 소매는 이 프로젝트를 위해 Blender에서 만든 모형이다.
 const SLEEVE_URL = "/models/hand.glb";
+const SLEEVE_SCALE = 0.95;
+/** 소매 구멍의 가운데 높이 (소매 모형 기준) */
+const SLEEVE_MID_Y = 0.08;
+/** 손목 단면의 가운데 (손 묶음 기준, 손 모형을 키우고 돌린 뒤). 손 모형 파일의 손목 쪽 꼭짓점에서 잰 값이다. */
+const WRIST_X = 0.045;
+const WRIST_Y = 0.175;
 
 useGLTF.preload(HANDS.left.url, false);
 useGLTF.preload(HANDS.right.url, false);
@@ -82,7 +88,8 @@ function HandModel({ side }: { side: Side }) {
   return (
     <>
       <primitive object={scene} quaternion={HANDS[side].turn} scale={HAND_SCALE} />
-      {sleeveObject && <primitive object={sleeveObject} position={[0, 0.03, -0.28]} scale={0.95} />}
+      {/* 소매는 손목 단면의 가운데에 맞춘다. 손 모형의 손목은 원점에서 옆과 위로 조금 벗어나 있다. */}
+      {sleeveObject && <primitive object={sleeveObject} position={[side === "left" ? -WRIST_X : WRIST_X, WRIST_Y - SLEEVE_MID_Y * SLEEVE_SCALE, -0.28]} scale={SLEEVE_SCALE} />}
     </>
   );
 }

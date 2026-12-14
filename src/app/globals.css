@@ -270,3 +270,106 @@ button.chunk:active:not(:disabled) {
     animation: none;
   }
 }
+
+/* 조리대 너머의 거리. 해 질 무렵의 따뜻한 빛. */
+.street {
+  background: linear-gradient(#f6cf7c, #f0a85a 70%);
+}
+
+/* 손님: 옆에서 걸어 들어온다. --walk는 들어오는 쪽 (왼쪽이면 음수). */
+@keyframes customer-in {
+  0% {
+    transform: translate(var(--walk), 6px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(calc(var(--walk) * 0.4), -3px);
+  }
+  75% {
+    transform: translate(calc(var(--walk) * 0.12), 2px);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.customer-in {
+  animation: customer-in 0.42s ease-out both;
+}
+
+/* 받은 손님: 한 번 폴짝 뛰고 온 길로 나간다. */
+@keyframes customer-out-happy {
+  0% {
+    transform: none;
+  }
+  18% {
+    transform: translateY(-9px);
+  }
+  36% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--walk), 4px);
+    opacity: 0;
+  }
+}
+
+.customer-out-happy {
+  animation: customer-out-happy 0.85s ease-in both;
+}
+
+/* 놓친 손님: 부르르 떨고 돌아서서 나간다. */
+@keyframes customer-out-angry {
+  0% {
+    transform: none;
+  }
+  10% {
+    transform: translateX(-4px);
+  }
+  20% {
+    transform: translateX(4px);
+  }
+  30% {
+    transform: translateX(-3px);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--walk), 6px) scaleX(0.6);
+    opacity: 0;
+  }
+}
+
+.customer-out-angry {
+  animation: customer-out-angry 0.85s ease-in both;
+}
+
+/* 오래 기다린 손님은 발을 구른다. */
+@keyframes customer-fret {
+  0%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.customer-fret {
+  animation: customer-fret 0.32s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .customer-in,
+  .customer-fret {
+    animation: none;
+  }
+
+  .customer-out-happy,
+  .customer-out-angry {
+    animation: stamp-fade 0.85s ease-in both;
+  }
+}

@@ -2,16 +2,18 @@
 
 // 게임 화면 전체: 점수판, 주문서, 철판, 재료 버튼. 판이 없을 때는 로비나 결과 화면이 그 위를 덮는다.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Scene } from "@/game/Scene";
 import { attachAnalytics } from "@/game/analytics";
 import { useKeyboard } from "@/game/keys";
 import { attachSound } from "@/game/sound";
 import { onGameEvents, useGame } from "@/game/store";
+import { Customers } from "./Customers";
 import { ComboBadge, GuideBar, Notice, Orders, ScoreBoard } from "./Hud";
 import { Lobby } from "./Lobby";
 import { ResultScreen } from "./ResultScreen";
 import { ToolBar } from "./ToolBar";
+import { attachSeats } from "./seats";
 
 export default function GameScreen() {
   const phase = useGame((s) => s.phase);
@@ -20,6 +22,9 @@ export default function GameScreen() {
   useKeyboard();
   useEffect(() => attachSound(), []);
   useEffect(() => attachAnalytics(), []);
+  useEffect(() => attachSeats(), []);
+  // 조리대 뒤 모서리의 화면 높이. 그 위에 손님이 선다.
+  const [counterY, setCounterY] = useState(0);
 
   // 주문이 나가면 화면이 살짝 튀고, 태우거나 놓치면 좌우로 흔들린다.
   const stage = useRef<HTMLDivElement>(null);
@@ -58,11 +63,12 @@ export default function GameScreen() {
     <div className="paper-dots relative mx-auto flex h-dvh w-full max-w-[480px] flex-col overflow-hidden bg-paper font-menu text-ink select-none">
       <ScoreBoard />
       <Orders />
-      {/* 철판은 가게 안쪽이라 어둡다. 위아래를 굵은 선으로 끊어 창처럼 보이게 한다. */}
-      <div ref={stage} className="relative mt-2 min-h-0 flex-1 border-y-3 border-ink">
-        <Scene />
-        <ComboBadge />
-        <Notice />
+      {/* 조리대 너머는 가게 밖이다. 손님이 거기 서서 기다린다. 위아래를 굵은 선으로 끊어 창처럼 보이게 한다. */}
+      <div ref={stage} className="street relative mt-2 min-h-0 flex-1 overflow-hidden border-y-3 border-ink">
+        <Customers height={counterY} />
+        <Scene onCounter={setCounterY} />
+        <ComboBadge top={counterY} />
+        <Notice top={counterY} />
         <GuideBar />
         {practice && phase === "playing" && (
           <button

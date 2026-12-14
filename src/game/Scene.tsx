@@ -4,12 +4,12 @@
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useLayoutEffect, useRef } from "react";
-import type { Group, PerspectiveCamera } from "three";
+import { type Group, type PerspectiveCamera, Vector3 } from "three";
 import { Effects } from "./Effects";
 import { Grill } from "./Grill";
 import { Hands } from "./Hand";
 import { nextHint } from "./guide";
-import { GRILL_DEPTH, GRILL_WIDTH, cellPosition } from "./layout";
+import { COUNTER_BACK, COUNTER_TOP, GRILL_DEPTH, GRILL_WIDTH, cellPosition } from "./layout";
 import { useGame } from "./store";
 import { track } from "./analytics";
 
@@ -17,22 +17,32 @@ const FOV = 38;
 /** 카메라가 철판을 바라보는 방향 (철판에서 카메라 쪽) */
 // 거의 위에서 내려다본다. 칸이 화면에서 세로로 넉넉해야 누르기 쉽다.
 const VIEW = { x: 0, y: 0.92, z: 0.39 };
-const LOOK_AT = { x: 0, y: 0, z: 0.35 };
+// 철판보다 조금 뒤를 본다. 철판이 화면 아래로 내려가고, 그 위에 손님이 설 자리가 생긴다.
+const LOOK_AT = { x: 0, y: 0, z: -0.67 };
+/** 화면 세로에 담을 깊이의 절반. 철판, 그 뒤 손님 자리, 앞쪽 손끝까지다. */
+const HALF_DEPTH = GRILL_DEPTH / 2 + 0.85;
 
-/** 화면 비율이 달라도 철판 전체가 가로로 들어오게 카메라 거리를 맞춘다. */
-function CameraRig() {
+/**
+ * 화면 비율이 달라도 철판 전체가 가로로 들어오게 카메라 거리를 맞춘다.
+ * 조리대 뒤 모서리가 화면의 어느 높이에 오는지(위에서부터 px)도 알려 준다. 그 위가 손님 자리다.
+ */
+function CameraRig({ onCounter }: { onCounter?: (y: number) => void }) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const aspect = useThree((s) => s.size.width / s.size.height);
+  const height = useThree((s) => s.size.height);
 
   useLayoutEffect(() => {
     const half = Math.tan((FOV * Math.PI) / 360);
     const forWidth = (GRILL_WIDTH / 2 + 0.12) / (half * aspect);
-    const forDepth = (GRILL_DEPTH / 2 + 1.0) / half;
+    const forDepth = HALF_DEPTH / half;
     const distance = Math.max(forWidth, forDepth);
     camera.position.set(LOOK_AT.x + VIEW.x * distance, LOOK_AT.y + VIEW.y * distance, LOOK_AT.z + VIEW.z * distance);
     camera.lookAt(LOOK_AT.x, LOOK_AT.y, LOOK_AT.z);
     camera.updateProjectionMatrix();
-  }, [camera, aspect]);
+    camera.updateMatrixWorld();
+    const edge = new Vector3(0, COUNTER_TOP, COUNTER_BACK).project(camera);
+    onCounter?.(((1 - edge.y) / 2) * height);
+  }, [camera, aspect, height, onCounter]);
 
   return null;
 }
@@ -61,7 +71,7 @@ function GuideArrow() {
   );
 }
 
-export function Scene() {
+export function Scene({ onCounter }: { onCounter?: (y: number) => void }) {
   return (
     <Canvas
       shadows="percentage"
@@ -71,8 +81,8 @@ export function Scene() {
       // 3D 화면이 처음 그려질 준비가 됐다. 여기까지 못 오는 기기가 얼마나 되는지 본다.
       onCreated={() => track("scene_ready")}
     >
-      <color attach="background" args={["#1c1917"]} />
-      <CameraRig />
+      {/* 배경은 비워 둔다. 조리대 너머로 뒤에 깔린 손님 그림이 비친다 (ui/Customers). */}
+      <CameraRig onCounter={onCounter} />
       <hemisphereLight args={["#fff3dc", "#3a2d24", 0.9]} />
       <directionalLight
         position={[-2.5, 6, 3]}
@@ -94,11 +104,6 @@ export function Scene() {
       </Suspense>
       <GuideArrow />
       <Effects />
-      {/* 뒤쪽 벽 */}
-      <mesh position={[0, 3, -GRILL_DEPTH / 2 - 1.3]}>
-        <planeGeometry args={[20, 10]} />
-        <meshStandardMaterial color="#4a3526" roughness={0.9} />
-      </mesh>
     </Canvas>
   );
 }

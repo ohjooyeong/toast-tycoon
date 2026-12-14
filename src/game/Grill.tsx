@@ -12,8 +12,11 @@ import { CELL_COUNT, COOK_TICKS } from "@/core/rules";
 import type { Toast } from "@/core/types";
 import { BREAD_HEIGHT, BreadSlice, Pop, Sauce, ToppingPiece, TOPPING_HEIGHT } from "./Food";
 import { CELL_KEYS, useHasKeyboard } from "./keys";
-import { CELL_SIZE, GRILL_DEPTH, GRILL_WIDTH, cellPosition } from "./layout";
+import { CELL_SIZE, COUNTER_BACK, COUNTER_TOP, GRILL_DEPTH, GRILL_WIDTH, cellPosition } from "./layout";
 import { smoothTick, targetCell, useGame } from "./store";
+
+/** 조리대 앞 모서리. 화면 아래 밖까지 뻗는다. */
+const COUNTER_FRONT = 8.9;
 
 const CELLS = Array.from({ length: CELL_COUNT }, (_, i) => i);
 
@@ -21,7 +24,7 @@ export function Grill() {
   return (
     <group>
       {/* 조리대 */}
-      <RoundedBox args={[GRILL_WIDTH + 6, 0.5, GRILL_DEPTH + 9]} radius={0.06} position={[0, -0.37, 3.2]} receiveShadow>
+      <RoundedBox args={[GRILL_WIDTH + 6, 0.5, COUNTER_FRONT - COUNTER_BACK]} radius={0.06} position={[0, COUNTER_TOP - 0.25, (COUNTER_FRONT + COUNTER_BACK) / 2]} receiveShadow>
         <meshStandardMaterial color="#8d949b" metalness={0.7} roughness={0.5} />
       </RoundedBox>
       {/* 철판 */}
