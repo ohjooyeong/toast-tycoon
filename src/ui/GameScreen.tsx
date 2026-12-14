@@ -14,6 +14,8 @@ import { ToolBar } from "./ToolBar";
 
 export default function GameScreen() {
   const phase = useGame((s) => s.phase);
+  const practice = useGame((s) => s.practice);
+  const endPractice = useGame((s) => s.endPractice);
   useKeyboard();
   useEffect(() => attachSound(), []);
 
@@ -60,6 +62,15 @@ export default function GameScreen() {
         <ComboBadge />
         <Notice />
         <GuideBar />
+        {practice && phase === "playing" && (
+          <button
+            type="button"
+            onClick={endPractice}
+            className="absolute top-2 right-2 rounded-full border-3 border-ink bg-slip px-3 py-1 text-base shadow-[0_3px_0_var(--color-ink)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ketchup"
+          >
+            연습 건너뛰기
+          </button>
+        )}
       </div>
       <ToolBar />
       {phase === "ready" && <Lobby />}

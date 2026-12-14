@@ -40,7 +40,7 @@ export const REJECT_MESSAGE: Record<RejectReason, string> = {
   "not-flipped": "",
   "not-ready": "아직 안 익었어요",
   "not-sauced": "",
-  sauced: "소스 뒤에는 더 못 올려요",
+  sauced: "소스는 마무리예요. 더 못 올려요",
   duplicate: "이미 올린 재료예요",
 };
 

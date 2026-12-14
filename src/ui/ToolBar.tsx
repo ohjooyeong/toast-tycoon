@@ -20,7 +20,7 @@ export function ToolBar() {
     }),
   );
   // 안내가 "이 재료를 누르세요"라고 할 때 그 버튼을 깜박인다.
-  const hinted = useGame((s) => (s.guide && s.phase === "playing" ? nextHint(s.game, s.selected).pick : undefined));
+  const hinted = useGame((s) => ((s.guide || s.practice) && s.phase === "playing" ? nextHint(s.game, s.selected).pick : undefined));
   const keys = useHasKeyboard();
 
   return (
@@ -38,7 +38,7 @@ export function ToolBar() {
             onClick={(event) => {
               if (event.detail === 0) add(tool);
             }}
-            className={`chunk relative flex h-[66px] flex-col items-center justify-center rounded-xl bg-slip text-lg leading-tight select-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ketchup ${
+            className={`chunk relative flex h-[66px] flex-col items-center justify-center rounded-xl text-lg leading-tight ${tool === "sauce" ? "bg-mustard" : "bg-slip"} select-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ketchup ${
               dim ? "opacity-45" : ""
             } ${tool === hinted ? "guide-pulse" : ""}`}
           >
@@ -48,7 +48,8 @@ export function ToolBar() {
               </kbd>
             )}
             <FoodIcon name={tool} size={34} />
-            {TOOL_LABEL[tool]}
+            {/* 소스는 재료가 아니라 마무리다. 주문서의 겨자색 칸과 같은 색이다. */}
+            {tool === "sauce" ? "마무리 소스" : TOOL_LABEL[tool]}
           </button>
         );
       })}

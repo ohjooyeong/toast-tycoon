@@ -26,6 +26,31 @@ export function Lobby() {
   const setGuide = useGame((s) => s.setGuide);
   const sound = useGame((s) => s.sound);
   const setSound = useGame((s) => s.setSound);
+  const practiceDone = useGame((s) => s.practiceDone);
+  const startPractice = useGame((s) => s.startPractice);
+
+  // 연습이 막 끝났다. 배운 것을 한 번 짚고 실제 판으로 보낸다.
+  if (practiceDone && view === "home") {
+    return (
+      <Screen>
+        <div className={`my-auto p-5 ${BOARD}`}>
+          <h2 className="font-sign text-4xl">연습 끝!</h2>
+          <ol className="mt-4 space-y-2 text-left text-lg">
+            <li>1. 빈 칸을 눌러 식빵을 올리고, 익으면 눌러 뒤집어요.</li>
+            <li>2. 주문서의 재료를 올려요.</li>
+            <li>
+              3. <b className="rounded bg-mustard px-1">마무리 소스</b>를 바르면 완성. 소스 뒤에는 더 못 올려요.
+            </li>
+          </ol>
+          <p className="mt-4 text-base text-ink/70">실제 영업은 60초예요. 주문은 기다려 주지 않고, 늦게 뒤집으면 보너스 점수가 없어요.</p>
+          <div className="mt-5 space-y-3">
+            <StartButton>실제 게임하기</StartButton>
+            <SubButton onClick={startPractice}>한 번 더 연습</SubButton>
+          </div>
+        </div>
+      </Screen>
+    );
+  }
 
   if (view === "profile") {
     return (
@@ -95,6 +120,7 @@ export function Lobby() {
       <KeyHelp />
 
       <div className="mt-auto flex justify-center gap-2 pt-5">
+        <TextButton onClick={startPractice}>연습하기</TextButton>
         <TextButton pressed={guide} onClick={() => setGuide(!guide)}>
           플레이 중 안내 {guide ? "켜짐" : "꺼짐"}
         </TextButton>
@@ -141,7 +167,7 @@ function KeyHelp() {
   if (!useHasKeyboard()) return null;
   return (
     <p className="mt-5 rounded-lg border-2 border-dashed border-ink/40 px-3 py-2 text-sm text-ink/80">
-      키보드로도 됩니다. 철판은 <b className="text-ketchup">Q W E R</b>, <b className="text-ketchup">A S D F</b>. 재료는 <b className="text-ketchup">1~6</b>, 시작은{" "}
+      키보드로도 됩니다. 철판은 <b className="text-ketchup">Q W E R</b>, <b className="text-ketchup">A S D F</b>. 재료는 <b className="text-ketchup">1~5</b>, 마무리 소스는 <b className="text-ketchup">Space</b>, 시작은{" "}
       <b className="text-ketchup">Enter</b>
     </p>
   );

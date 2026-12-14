@@ -112,7 +112,7 @@ function Art({ name }: { name: IconName }) {
 export function FoodIcon({ name, size = 32, fluid = false, max = 32 }: { name: IconName; size?: number; fluid?: boolean; max?: number }) {
   if (fluid) {
     return (
-      <svg viewBox="0 0 32 32" aria-hidden="true" className="h-auto min-w-0 flex-1" style={{ maxWidth: max }}>
+      <svg viewBox="0 0 32 32" aria-hidden="true" className="h-auto w-full min-w-0 flex-1" style={{ maxWidth: max }}>
         <Art name={name} />
       </svg>
     );

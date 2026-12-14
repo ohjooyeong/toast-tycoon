@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { replay } from "@/core/replay";
 import { RUN_TICKS, TICKS_PER_SECOND } from "@/core/rules";
 import { playWithBot } from "@/core/testing";
@@ -110,4 +110,49 @@ describe("게임 저장소", () => {
     expect(review).toBe("ghost");
     expect(reviewIsNew).toBe(true);
   });
+
+  it("처음 온 사람은 영업 시작을 누르면 연습부터 한다. 연습은 60초가 지나도 끝나지 않는다", async () => {
+    useGame.setState({ phase: "ready", practiced: false, practiceDone: false });
+    await useGame.getState().begin();
+    expect(useGame.getState()).toMatchObject({ phase: "playing", practice: true, runId: null });
+    expect(useGame.getState().game.orders.map((order) => order.menuId)).toEqual(["egg"]);
+
+    const startedAt = useGame.getState().startedAt;
+    useGame.getState().frame(startedAt + 150_000);
+    const { phase, game } = useGame.getState();
+    expect(phase).toBe("playing");
+    expect(game.over).toBe(false);
+    // 주문은 떠나지 않는다.
+    expect(game.orders).toHaveLength(1);
+    expect(game.missed).toBe(0);
+    useGame.getState().endPractice();
+  });
+
+  it("연습에서 주문 둘을 내보내면 끝나고, 그다음 영업 시작은 실제 판이다", () => {
+    vi.useFakeTimers();
+    useGame.setState({ phase: "ready", practiced: false, practiceDone: false });
+    const { startPractice, tap, add, frame } = useGame.getState();
+    startPractice();
+    const t0 = useGame.getState().startedAt;
+    const cook = (at: number, ...toppings: Ingredient[]) => {
+      tap(0, at);
+      tap(0, at + 2100);
+      for (const [index, topping] of toppings.entries()) add(topping, at + 2200 + index * 50);
+      add("sauce", at + 2500);
+      frame(at + 4000);
+    };
+    cook(t0 + 100, "egg");
+    // 첫 주문이 나가면 재료가 둘인 주문이 온다.
+    expect(useGame.getState().game.served).toBe(1);
+    expect(useGame.getState().game.orders.map((order) => order.menuId)).toEqual(["veggie"]);
+    cook(t0 + 5000, "egg", "cabbage");
+    expect(useGame.getState().game.served).toBe(2);
+    expect(useGame.getState().phase).toBe("playing");
+    vi.runAllTimers();
+    expect(useGame.getState()).toMatchObject({ phase: "ready", practice: false, practiced: true, practiceDone: true });
+    // 연습은 기록과 평가를 남기지 않는다.
+    expect(useGame.getState()).toMatchObject({ record: "none", review: null });
+    vi.useRealTimers();
+  });
 });
+

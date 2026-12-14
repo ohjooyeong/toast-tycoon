@@ -9,9 +9,9 @@ export const CELL_KEYS = ["Q", "W", "E", "R", "A", "S", "D", "F"] as const;
 
 const CELL_BY_CODE = new Map<string, number>(CELL_KEYS.map((key, cell) => [`Key${key}`, cell]));
 
-/** 재료 버튼 순서대로 숫자 1~6 */
+/** 재료 버튼에 적는 키. 재료는 숫자 1~5, 마무리 소스는 스페이스바다. (숫자 6도 소스로 받는다.) */
 export function ingredientKey(index: number): string {
-  return String(index + 1);
+  return INGREDIENTS[index] === "sauce" ? "Space" : String(index + 1);
 }
 
 export function useKeyboard() {
@@ -21,6 +21,14 @@ export function useKeyboard() {
       // 닉네임을 적는 중에는 글자를 게임 조작으로 받지 않는다.
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
       const { phase, add, tap, begin } = useGame.getState();
+
+      // 마무리 소스는 스페이스바. 가장 자주, 마지막에 누르는 키라 엄지에 둔다.
+      if (event.code === "Space" && phase === "playing") {
+        // 화면이 밀리거나, 초점이 있는 버튼이 눌리지 않게 한다.
+        event.preventDefault();
+        add("sauce");
+        return;
+      }
 
       const digit = /^(?:Digit|Numpad)([1-9])$/.exec(event.code);
       if (digit) {
@@ -38,8 +46,16 @@ export function useKeyboard() {
       // 시작 화면과 결과 화면에서 Enter로 시작한다. 버튼에 초점이 있으면 그 버튼이 받는다.
       if (event.code === "Enter" && phase !== "playing" && !(event.target instanceof HTMLButtonElement)) void begin();
     };
+    // 버튼은 스페이스바를 뗄 때 눌린다. 판 중에는 그것도 막아야 초점이 남은 재료 버튼이 같이 눌리지 않는다.
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.code === "Space" && useGame.getState().phase === "playing") event.preventDefault();
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKeyUp);
+    };
   }, []);
 }
 
