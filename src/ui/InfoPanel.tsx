@@ -5,6 +5,8 @@
 
 import { BOARD, FOCUS } from "./menu";
 
+/** 문의 전용 주소 */
+const CONTACT = "diffjavu@gmail.com";
 const LINK = `underline decoration-ink/40 underline-offset-2 ${FOCUS}`;
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -55,6 +57,16 @@ export function InfoPanel({ onClose }: { onClose: () => void }) {
 
         <Section title="맡긴 곳">
           <p>화면과 서버는 Vercel(미국 회사), 기록은 Supabase(서울에 있는 서버), 방문 통계는 Google(미국 회사)에 맡겨요. 방문 통계와 접속 기록은 해외 서버에 저장될 수 있어요.</p>
+        </Section>
+
+        <Section title="문의">
+          <p>
+            내 기록을 지우고 싶거나, 부적절한 닉네임을 봤거나, 그 밖에 알릴 것이 있으면 메일을 보내 주세요.{" "}
+            <a className={LINK} href={`mailto:${CONTACT}`}>
+              {CONTACT}
+            </a>
+          </p>
+          <p>기록을 지워 달라고 할 때는 닉네임과 동네를 적어 주세요.</p>
         </Section>
 
         <Section title="출처">
