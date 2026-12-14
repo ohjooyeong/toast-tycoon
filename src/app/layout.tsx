@@ -7,7 +7,7 @@ const signFont = Black_Han_Sans({ weight: "400", subsets: ["latin"], preload: fa
 const menuFont = Do_Hyeon({ weight: "400", subsets: ["latin"], preload: false, variable: "--font-menu-src" });
 
 const TITLE = "일당백 토스트";
-const DESCRIPTION = "60초 한 판, 철판 앞에서 토스트 주문을 쳐내는 게임. 우리 동네 이름을 걸고 랭킹을 겨뤄 보세요.";
+const DESCRIPTION = "60초 한 판, 혼자서 일당백. 철판 앞에서 토스트 주문을 받아 내는 게임. 우리 동네 이름을 걸고 랭킹을 겨뤄 보세요.";
 
 // 공유 이미지 주소는 절대 주소여야 한다. Vercel이 알려 주는 운영 주소를 쓰고, 내 컴퓨터에서는 개발 서버 주소를 쓴다.
 const SITE = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000";

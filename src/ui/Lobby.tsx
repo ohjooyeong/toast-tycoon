@@ -61,7 +61,7 @@ export function Lobby() {
         <h1 className="sign-text text-[2.9rem] leading-none text-balance text-slip">일당백 토스트</h1>
         <p className="mt-2.5 flex items-center justify-center gap-2 text-lg text-slip">
           <FoodIcon name="bread" size={26} />
-          60초 한 판, 주문을 쳐내라
+          60초 한 판, 혼자서 일당백
           <FoodIcon name="egg" size={26} />
         </p>
       </header>
