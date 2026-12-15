@@ -1,6 +1,6 @@
 "use client";
 
-// 손님 평가 쪽지와 도감. 받은 평가는 내용이 보이고, 못 받은 평가는 나오는 조건만 보인다.
+// 손님 평가 쪽지와 도감. 받은 평가는 내용이 보이고, 못 받은 평가는 급만 보이고, 어떻게 받는지는 알려 주지 않는다.
 
 import { useReviewBook } from "@/game/reviewBook";
 import { REVIEWS, TIER_LABEL } from "@/game/reviews";
@@ -36,7 +36,7 @@ export function ReviewBook({ onClose }: { onClose: () => void }) {
     <div className={`p-4 text-left ${BOARD}`}>
       <h2 className="text-center font-sign text-3xl">손님 평가 도감</h2>
       <p className="mt-0.5 text-center text-sm text-ink/70">
-        {collected.length}/{REVIEWS.length}개 모음. 영업이 끝날 때마다 손님 한 명이 평가를 남겨요.
+        {collected.length}/{REVIEWS.length}개 모음. 영업이 끝날 때마다 손님 한 명이 평가를 남겨요. 어떤 평가가 나올지는 장사하기 나름이에요.
       </p>
 
       <ol className="mt-3 h-[min(26rem,calc(100dvh-13rem))] space-y-2.5 overflow-y-auto overscroll-contain px-1 pt-1 pb-2">
@@ -52,7 +52,7 @@ export function ReviewBook({ onClose }: { onClose: () => void }) {
                 <span>??? 님</span>
                 <span className="text-sm">{TIER_LABEL[review.tier]}</span>
               </p>
-              <p className="mt-0.5 text-base">{review.hint}</p>
+              <p className="mt-0.5 text-base">아직 못 받은 평가</p>
             </li>
           ),
         )}

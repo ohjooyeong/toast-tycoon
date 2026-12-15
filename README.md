@@ -165,6 +165,7 @@ GA4로 모은다 (`src/game/analytics.ts`). 측정 ID는 `NEXT_PUBLIC_GA_ID`에 
 | `run_start` | 실제 판 시작 | 난이도, 서버 기록 여부 |
 | `run_end` | 60초가 끝났을 때 | 난이도, 점수, 내보낸 수, 놓친 수, 최대 연속, 완벽 뒤집기 |
 | `retry` | 결과 화면에서 바로 다시 시작 | 난이도 |
+| `run_quit` | 판 도중에 메뉴에서 다시 시작하거나 나감 | 난이도, 그만둔 시점(`tick`), 다시 시작인지(`restart`) |
 | `share_click` | 공유 버튼 | 보냈는지, 복사했는지, 취소했는지 |
 | `share_visit` | 공유 링크(`?ref=share`)로 들어왔을 때 | |
 

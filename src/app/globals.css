@@ -373,3 +373,13 @@ button.chunk:active:not(:disabled) {
     animation: stamp-fade 0.85s ease-in both;
   }
 }
+
+/* 시작 전 3, 2, 1: 숫자가 크게 나타났다 제자리로 */
+@keyframes count-pop {
+  from { transform: scale(1.7); opacity: 0; }
+  35% { transform: scale(1); opacity: 1; }
+}
+.count-pop { animation: count-pop 0.45s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .count-pop { animation: none; }
+}

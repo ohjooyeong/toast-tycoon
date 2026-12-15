@@ -36,6 +36,14 @@ export function attachAnalytics(): () => void {
       if (before.phase === "over") track("retry", params);
     }
 
+    // 판 도중에 메뉴에서 다시 시작했거나 그만둔 경우
+    const midRun = before.phase === "playing" && !before.practice;
+    if (midRun && state.phase === "playing" && !state.practice && state.startedAt !== before.startedAt) {
+      track("run_quit", { difficulty: before.game.difficulty, tick: before.game.tick, restart: true });
+      track("run_start", { difficulty: state.game.difficulty, recorded: state.runId !== null });
+    }
+    if (midRun && state.phase === "ready") track("run_quit", { difficulty: before.game.difficulty, tick: before.game.tick, restart: false });
+
     if (before.practice && !state.practice && state.practiceDone) {
       track("practice_end", { completed: before.game.served >= 2 });
     }

@@ -6,11 +6,13 @@ import { useEffect, useRef, useState } from "react";
 import { Scene } from "@/game/Scene";
 import { attachAnalytics } from "@/game/analytics";
 import { useKeyboard } from "@/game/keys";
+import { attachMusic } from "@/game/music";
 import { attachSound } from "@/game/sound";
 import { onGameEvents, useGame } from "@/game/store";
 import { Customers } from "./Customers";
 import { ComboBadge, GuideBar, Notice, Orders, ScoreBoard } from "./Hud";
 import { Lobby } from "./Lobby";
+import { Countdown, PlayMenu } from "./PlayMenu";
 import { ResultScreen } from "./ResultScreen";
 import { ToolBar } from "./ToolBar";
 import { attachSeats } from "./seats";
@@ -21,6 +23,7 @@ export default function GameScreen() {
   const endPractice = useGame((s) => s.endPractice);
   useKeyboard();
   useEffect(() => attachSound(), []);
+  useEffect(() => attachMusic(), []);
   useEffect(() => attachAnalytics(), []);
   useEffect(() => attachSeats(), []);
   // 조리대 뒤 모서리의 화면 높이. 그 위에 손님이 선다.
@@ -70,6 +73,7 @@ export default function GameScreen() {
         <ComboBadge top={counterY} />
         <Notice top={counterY} />
         <GuideBar />
+        <Countdown />
         {practice && phase === "playing" && (
           <button
             type="button"
@@ -81,6 +85,7 @@ export default function GameScreen() {
         )}
       </div>
       <ToolBar />
+      <PlayMenu />
       {phase === "ready" && <Lobby />}
       {phase === "over" && <ResultScreen />}
     </div>

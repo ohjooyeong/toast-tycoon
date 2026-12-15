@@ -204,6 +204,7 @@ function RecordLine() {
     saved: nickname ? `${nickname} 이름으로 랭킹에 기록됨` : "랭킹에 기록됨",
     offline: "서버에 닿지 못해 기록되지 않았어요",
     rejected: "기록이 확인되지 않았어요",
+    paused: "멈춘 시간이 10초를 넘어 랭킹에 올리지 않았어요",
   }[record];
   return (
     <p className={`mt-4 text-base ${record === "saved" ? "text-leaf" : record === "sending" ? "text-ink/60" : "text-ketchup"}`} aria-live="polite">

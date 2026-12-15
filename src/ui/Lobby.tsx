@@ -16,17 +16,16 @@ import { RankPanel } from "./RankPanel";
 import { ReviewBook } from "./ReviewBook";
 import { useReviewBook } from "@/game/reviewBook";
 import { REVIEWS } from "@/game/reviews";
+import { SoundPanel } from "./SoundPanel";
 import { BOARD, FOCUS, Screen, StartButton, SubButton, Tag, TextButton } from "./menu";
 
 export function Lobby() {
-  const [view, setView] = useState<"home" | "profile" | "rank" | "book" | "info">("home");
+  const [view, setView] = useState<"home" | "profile" | "rank" | "book" | "info" | "sound">("home");
   const collected = useReviewBook((s) => s.collected.length);
   const difficulty = useGame((s) => s.difficulty);
   const setDifficulty = useGame((s) => s.setDifficulty);
   const guide = useGame((s) => s.guide);
   const setGuide = useGame((s) => s.setGuide);
-  const sound = useGame((s) => s.sound);
-  const setSound = useGame((s) => s.setSound);
   const practiceDone = useGame((s) => s.practiceDone);
   const startPractice = useGame((s) => s.startPractice);
 
@@ -58,6 +57,15 @@ export function Lobby() {
       <Screen>
         <div className={`my-auto p-5 ${BOARD}`}>
           <ProfileForm claimRunId={null} onDone={() => setView("home")} onCancel={() => setView("home")} />
+        </div>
+      </Screen>
+    );
+  }
+  if (view === "sound") {
+    return (
+      <Screen>
+        <div className="my-auto">
+          <SoundPanel onClose={() => setView("home")} />
         </div>
       </Screen>
     );
@@ -134,9 +142,7 @@ export function Lobby() {
         <TextButton pressed={guide} onClick={() => setGuide(!guide)}>
           플레이 중 안내 {guide ? "켜짐" : "꺼짐"}
         </TextButton>
-        <TextButton pressed={sound} onClick={() => setSound(!sound)}>
-          소리와 진동 {sound ? "켜짐" : "꺼짐"}
-        </TextButton>
+        <TextButton onClick={() => setView("sound")}>소리 설정</TextButton>
         <TextButton onClick={() => setView("info")}>출처와 개인정보</TextButton>
       </div>
     </Screen>

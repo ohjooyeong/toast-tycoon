@@ -18,6 +18,10 @@ const SCOPES: readonly { scope: RankScope; label: string }[] = [
   { scope: "district", label: "동네 대항" },
 ];
 
+/** 시상대의 단 높이와 색: 1등, 2등, 3등 */
+const PODIUM_HEIGHT = ["h-32", "h-28", "h-24"];
+const PODIUM_COLOR = ["bg-mustard", "bg-[#d5dbe6]", "bg-[#e3ab7c]"];
+
 const won = (value: number) => value.toLocaleString("ko-KR");
 
 export function RankPanel({ initialDifficulty, onClose, onPickDistrict }: { initialDifficulty: Difficulty; onClose: () => void; onPickDistrict: () => void }) {
@@ -91,29 +95,36 @@ export function RankPanel({ initialDifficulty, onClose, onPickDistrict }: { init
           <>
             {/* 시상대: 2위, 1위, 3위 순서로 세운다. 읽는 순서는 1위부터다. */}
             <ol className="grid grid-cols-3 items-end gap-1.5 px-1 pt-1">
-              {podium.map((row, index) => (
-                <li key={index} className={`min-w-0 text-center ${["order-2", "order-1", "order-3"][index]}`}>
-                  <p className="truncate text-base leading-tight">
-                    {name(row)}
-                    {row.me && <span className="sr-only"> ({scope === "district" ? "우리 동네" : "나"})</span>}
-                  </p>
-                  <p className="truncate text-xs text-ink/60">{sub(row)}</p>
-                  <div
-                    className={`mt-1 flex flex-col items-center justify-start rounded-t-lg border-3 border-b-0 border-ink pt-1 ${["h-24", "h-[4.5rem]", "h-14"][row.rank - 1] ?? "h-14"} ${
-                      row.me ? "bg-ketchup text-slip" : row.rank === 1 ? "bg-mustard" : "bg-white"
-                    }`}
-                  >
-                    <span className="font-sign text-2xl leading-none">{row.rank}</span>
-                    <span className="mt-0.5 text-sm tabular-nums">{won(row.score)}</span>
-                  </div>
-                </li>
-              ))}
+              {podium.map((row, index) => {
+                const place = row.rank - 1;
+                return (
+                  <li key={index} className={`min-w-0 text-center ${["order-2", "order-1", "order-3"][index]}`}>
+                    <p className={`truncate leading-tight ${place === 0 ? "text-lg" : "text-base"}`}>
+                      {name(row)}
+                      {row.me && <span className="sr-only"> ({scope === "district" ? "우리 동네" : "나"})</span>}
+                    </p>
+                    <p className="truncate text-xs text-ink/60">{sub(row)}</p>
+                    {/* 단: 1등은 겨자색, 2등은 은색, 3등은 구리색. 내 줄은 빨갛다. */}
+                    <div
+                      className={`mt-1 flex flex-col items-center justify-start rounded-t-xl border-3 border-b-0 border-ink px-0.5 pt-1.5 ${PODIUM_HEIGHT[place] ?? PODIUM_HEIGHT[2]} ${
+                        row.me ? "bg-ketchup text-slip" : (PODIUM_COLOR[place] ?? PODIUM_COLOR[2])
+                      }`}
+                    >
+                      <span className={`font-sign leading-none ${place === 0 ? "text-6xl" : "text-5xl"}`}>
+                        {row.rank}
+                        <span className="ml-0.5 text-xl">등</span>
+                      </span>
+                      <span className={`mt-1.5 font-sign leading-none tabular-nums ${place === 0 ? "text-[min(1.375rem,5.4vw)]" : "text-[min(1.25rem,5.2vw)]"}`}>{won(row.score)}</span>
+                    </div>
+                  </li>
+                );
+              })}
             </ol>
             <div className="border-t-3 border-ink" />
             <ol className="mt-2 space-y-1.5">
               {rest.map((row, index) => (
                 <li key={index} className={`flex items-center gap-2 rounded-lg border-2 border-ink px-2 py-1 ${row.me ? "bg-ketchup text-slip" : "bg-white"}`}>
-                  <span className="w-8 shrink-0 text-center font-sign text-lg tabular-nums">{row.rank}</span>
+                  <span className="w-9 shrink-0 text-center font-sign text-xl tabular-nums">{row.rank}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-base leading-tight">
                       {name(row)}
@@ -121,7 +132,7 @@ export function RankPanel({ initialDifficulty, onClose, onPickDistrict }: { init
                     </span>
                     <span className={`block truncate text-xs ${row.me ? "text-slip/80" : "text-ink/60"}`}>{sub(row)}</span>
                   </span>
-                  <span className="shrink-0 text-lg tabular-nums">{won(row.score)}</span>
+                  <span className="shrink-0 font-sign text-xl tabular-nums">{won(row.score)}</span>
                 </li>
               ))}
             </ol>

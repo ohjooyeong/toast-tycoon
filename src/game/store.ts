@@ -18,7 +18,7 @@ export type Phase = "ready" | "playing" | "over";
  * none: 서버 없이 한 판, sending: 보내는 중, saved: 서버가 확인해 저장함,
  * offline: 서버에 닿지 못함, rejected: 서버가 받아들이지 않음
  */
-export type RecordState = "none" | "sending" | "saved" | "offline" | "rejected";
+export type RecordState = "none" | "sending" | "saved" | "offline" | "rejected" | "paused";
 
 /** 사람이 누르는 재료 버튼. 식빵과 뒤집개는 칸의 상태가 정한다. */
 export const INGREDIENTS = ["egg", "cabbage", "ham", "cheese", "bacon", "sauce"] as const;
@@ -74,7 +74,17 @@ type Store = {
   /** 서버에 시드를 요청하는 중 */
   starting: boolean;
   /** 서버에서 시드를 받아 판을 시작한다. 서버가 없으면 기록 없이 시작한다. */
-  begin: () => Promise<void>;
+  begin: (again?: boolean) => Promise<void>;
+  /** 메뉴를 열어 멈춘 시각 (performance.now 기준 ms). 멈추지 않았으면 null */
+  pausedAt: number | null;
+  /** 이번 판에서 멈춰 있던 시간의 합(ms). PAUSE_LIMIT_MS를 넘으면 랭킹에 올리지 않는다. */
+  pausedMs: number;
+  pause: () => void;
+  resume: () => void;
+  /** 판 도중에 그만두고 로비로 간다. 그 판은 기록되지 않는다. */
+  quit: () => void;
+  /** 판 도중에 그만두고 새 판을 시작한다. */
+  restart: () => Promise<void>;
   /** 결과 화면에서 로비로 돌아간다. */
   toLobby: () => void;
   /** 이번 판에서 완벽 판정으로 뒤집은 횟수. 결과 화면에만 쓴다. */
@@ -88,9 +98,15 @@ type Store = {
   /** 플레이 중 단계별 안내를 보여 줄지 */
   guide: boolean;
   setGuide: (on: boolean) => void;
-  /** 효과음과 진동을 켤지 */
-  sound: boolean;
-  setSound: (on: boolean) => void;
+  /** 효과음 크기. 0(끔)부터 100까지 */
+  sfxVolume: number;
+  setSfxVolume: (volume: number) => void;
+  /** 배경음악 크기. 0(끔)부터 100까지 */
+  musicVolume: number;
+  setMusicVolume: (volume: number) => void;
+  /** 진동을 켤지 */
+  vibrate: boolean;
+  setVibrate: (on: boolean) => void;
   /** 다음 판의 난이도. 진행 중인 판의 난이도는 game.difficulty다. */
   difficulty: Difficulty;
   setDifficulty: (difficulty: Difficulty) => void;
@@ -126,6 +142,13 @@ function randomSeed(): number {
 }
 
 const MS_PER_TICK = 1000 / TICKS_PER_SECOND;
+/** 판이 시작되기 전에 3, 2, 1을 세는 시간(ms). 이 동안 시계는 0에 멈춰 있고 조작을 받지 않는다. 연습에는 없다. */
+export const COUNTDOWN_MS = 3000;
+/**
+ * 한 판에서 멈춰 둘 수 있는 시간(ms). 서버는 판을 발급하고 75초 안에 온 기록만 받는다 (server/verify.ts).
+ * 카운트 3초와 판 60초, 통신 여유를 빼면 이만큼 남는다. 넘기면 보내도 거절되므로 보내지 않는다.
+ */
+export const PAUSE_LIMIT_MS = 10_000;
 
 const GUIDE_KEY = "toast.guide";
 /** 한 판에 이만큼 내보내면 익숙해진 것으로 보고 안내를 끈다. */
@@ -147,11 +170,37 @@ function saveGuide(on: boolean) {
   }
 }
 
+// 예전에는 소리와 진동을 한꺼번에 켜고 껐다. 그때 꺼 둔 사람은 새 설정도 모두 끈 채로 시작한다.
 const SOUND_KEY = "toast.sound";
+const SFX_KEY = "toast.sfx";
+const MUSIC_KEY = "toast.music";
+const VIBRATE_KEY = "toast.vibrate";
+export const DEFAULT_VOLUME = { sfx: 80, music: 50 } as const;
 
-function loadFlag(key: string): boolean {
+const clampVolume = (volume: number) => Math.min(100, Math.max(0, Math.round(volume)));
+
+function loadVolume(key: string, fallback: number): number {
   try {
-    return globalThis.localStorage?.getItem(key) !== "off";
+    const saved = globalThis.localStorage?.getItem(key);
+    if (saved !== null && saved !== undefined && saved !== "" && Number.isFinite(Number(saved))) return clampVolume(Number(saved));
+    return globalThis.localStorage?.getItem(SOUND_KEY) === "off" ? 0 : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function saveVolume(key: string, volume: number) {
+  try {
+    globalThis.localStorage?.setItem(key, String(volume));
+  } catch {
+    // 저장이 막힌 브라우저에서는 이번 방문 동안만 기억한다.
+  }
+}
+
+function loadVibrate(): boolean {
+  try {
+    const saved = globalThis.localStorage?.getItem(VIBRATE_KEY);
+    return saved ? saved !== "off" : globalThis.localStorage?.getItem(SOUND_KEY) !== "off";
   } catch {
     return true;
   }
@@ -214,7 +263,7 @@ export const useGame = create<Store>((set, get) => ({
     if (get().phase === "playing") return;
     const base = createGame(1, "easy");
     const game: GameState = { ...base, orders: [practiceOrder(0, 0)], nextOrderAt: NEVER, nextOrderId: PRACTICE_MENUS.length + 1 };
-    set({ phase: "playing", practice: true, practiceDone: false, game, selected: null, inputs: [], perfects: 0, burnts: 0, wastes: 0, review: null, reviewIsNew: false, startedAt: performance.now(), runId: null, record: "none", ranked: false });
+    set({ phase: "playing", practice: true, practiceDone: false, game, selected: null, inputs: [], perfects: 0, burnts: 0, wastes: 0, review: null, reviewIsNew: false, startedAt: performance.now(), runId: null, record: "none", ranked: false, pausedAt: null, pausedMs: 0 });
     emit(
       game.orders.map((order) => ({ type: "ordered", order })),
       game,
@@ -229,8 +278,8 @@ export const useGame = create<Store>((set, get) => ({
     }
     set({ phase: "ready", practice: false, practiced: true, practiceDone: true, selected: null });
   },
-  begin: async () => {
-    if (get().starting || get().phase === "playing") return;
+  begin: async (again = false) => {
+    if (get().starting || (get().phase === "playing" && !again)) return;
     // 처음 온 사람은 연습부터 한다.
     if (!get().practiced) return get().startPractice();
     set({ starting: true });
@@ -247,6 +296,30 @@ export const useGame = create<Store>((set, get) => ({
     set({ starting: false });
     get().start(issued?.seed, issued?.runId ?? null);
   },
+  pausedAt: null,
+  pausedMs: 0,
+  pause: () => {
+    if (get().phase !== "playing" || get().practice || get().pausedAt !== null) return;
+    get().frame();
+    if (get().phase === "playing") set({ pausedAt: performance.now() });
+  },
+  resume: () => {
+    const { pausedAt, startedAt, pausedMs } = get();
+    if (pausedAt === null) return;
+    // 멈춘 만큼 시작 시각을 뒤로 민다. 시계와 카운트가 멈춘 자리에서 이어진다.
+    const stopped = performance.now() - pausedAt;
+    set({ pausedAt: null, startedAt: startedAt + stopped, pausedMs: pausedMs + stopped });
+  },
+  quit: () => {
+    if (get().phase !== "playing" || get().starting) return;
+    if (get().practice) return get().endPractice();
+    set({ phase: "ready", selected: null, pausedAt: null });
+  },
+  restart: async () => {
+    if (get().phase !== "playing" || get().practice) return;
+    // 새 판을 발급받는 동안 지금 판은 그대로 흐른다. 받으면 바로 바뀐다.
+    await get().begin(true);
+  },
   toLobby: () => {
     if (get().phase === "over") set({ phase: "ready", selected: null });
   },
@@ -260,10 +333,22 @@ export const useGame = create<Store>((set, get) => ({
     saveGuide(on);
     set({ guide: on });
   },
-  sound: loadFlag(SOUND_KEY),
-  setSound: (on) => {
-    saveFlag(SOUND_KEY, on);
-    set({ sound: on });
+  sfxVolume: loadVolume(SFX_KEY, DEFAULT_VOLUME.sfx),
+  setSfxVolume: (volume) => {
+    const sfxVolume = clampVolume(volume);
+    saveVolume(SFX_KEY, sfxVolume);
+    set({ sfxVolume });
+  },
+  musicVolume: loadVolume(MUSIC_KEY, DEFAULT_VOLUME.music),
+  setMusicVolume: (volume) => {
+    const musicVolume = clampVolume(volume);
+    saveVolume(MUSIC_KEY, musicVolume);
+    set({ musicVolume });
+  },
+  vibrate: loadVibrate(),
+  setVibrate: (on) => {
+    saveFlag(VIBRATE_KEY, on);
+    set({ vibrate: on });
   },
   difficulty: loadDifficulty(),
   setDifficulty: (difficulty) => {
@@ -278,7 +363,7 @@ export const useGame = create<Store>((set, get) => ({
 
   start: (seed = randomSeed(), runId = null) => {
     const game = createGame(seed, get().difficulty);
-    set({ phase: "playing", practice: false, practiceDone: false, game, selected: null, inputs: [], perfects: 0, burnts: 0, wastes: 0, review: null, reviewIsNew: false, startedAt: performance.now(), runId, record: "none", ranked: false });
+    set({ phase: "playing", practice: false, practiceDone: false, game, selected: null, inputs: [], perfects: 0, burnts: 0, wastes: 0, review: null, reviewIsNew: false, startedAt: performance.now() + COUNTDOWN_MS, runId, record: "none", ranked: false, pausedAt: null, pausedMs: 0 });
     emit(
       game.orders.map((order) => ({ type: "ordered", order })),
       game,
@@ -287,7 +372,7 @@ export const useGame = create<Store>((set, get) => ({
 
   frame: (now = performance.now()) => {
     const { phase, game, startedAt, inputs } = get();
-    if (phase !== "playing") return;
+    if (phase !== "playing" || get().pausedAt !== null) return;
     if (get().practice) return practiceFrame(now);
     const target = Math.min(Math.floor((now - startedAt) / MS_PER_TICK), RUN_TICKS);
     if (target <= game.tick) return;
@@ -312,7 +397,9 @@ export const useGame = create<Store>((set, get) => ({
     if (result.state.over && get().guide && result.state.served >= GUIDE_GRADUATE) get().setGuide(false);
 
     const { runId } = get();
-    if (result.state.over && runId) {
+    if (result.state.over && runId && get().pausedMs > PAUSE_LIMIT_MS) {
+      set({ record: "paused" });
+    } else if (result.state.over && runId) {
       // 서버가 입력 기록을 다시 돌려 점수를 정한다. 화면의 점수는 보내지 않는다.
       set({ record: "sending" });
       void submitRun(runId, inputs).then((sent) => {
@@ -334,7 +421,7 @@ export const useGame = create<Store>((set, get) => ({
   tap: (cell, now) => {
     get().frame(now);
     const { phase, game } = get();
-    if (phase !== "playing") return;
+    if (phase !== "playing" || counting(now)) return;
     set({ selected: cell });
     const tool = toolFor(game, cell);
     if (tool) apply(cell, tool);
@@ -343,13 +430,19 @@ export const useGame = create<Store>((set, get) => ({
   add: (ingredient, now) => {
     get().frame(now);
     const { phase, game, selected } = get();
-    if (phase !== "playing") return;
+    if (phase !== "playing" || counting(now)) return;
     const cell = targetCell(game, selected);
     if (cell === null) return;
     set({ selected: cell });
     apply(cell, ingredient);
   },
 }));
+
+/** 조작을 받지 않는 때: 시작 전 3, 2, 1을 세는 중이거나 멈춰 있을 때 */
+function counting(now = performance.now()): boolean {
+  const { startedAt, pausedAt } = useGame.getState();
+  return pausedAt !== null || now < startedAt;
+}
 
 const served = (events: GameEvent[]) => events.some((event) => event.type === "served");
 
@@ -423,7 +516,7 @@ function apply(cell: number, tool: Tool) {
 
 /** 틱 사이를 보간한 현재 시각(틱). 그리기에만 쓴다. */
 export function smoothTick(now = performance.now()): number {
-  const { phase, game, startedAt } = useGame.getState();
+  const { phase, game, startedAt, pausedAt } = useGame.getState();
   if (phase !== "playing") return game.tick;
-  return Math.min((now - startedAt) / MS_PER_TICK, RUN_TICKS);
+  return Math.min(Math.max((pausedAt ?? now) - startedAt, 0) / MS_PER_TICK, RUN_TICKS);
 }
