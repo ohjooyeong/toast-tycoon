@@ -1,0 +1,21 @@
+Sound effects picked from "200 Free SFX" by Kronbits
+https://kronbits.itch.io/freesfx
+License: CC0 (stated on the page: "You can use this sfx in your personal/commercial projects as many times as you want. CC0 License.")
+
+The original WAV files were renamed and re-encoded to AAC (M4A) for this game. No other changes.
+
+place.m4a    Retro Blop 07
+flip.m4a     Retro Jump Classic 08
+perfect.m4a  Retro PickUp 18
+good.m4a     Retro Beeep 20
+late.m4a     Retro Negative Short 23
+top.m4a      Retro Water Drop 01
+sauce.m4a    Retro Swooosh 02
+serve.m4a    Retro PickUp Coin 04
+bonus.m4a    Retro PowerUP 09
+reject.m4a   Retro Event Wrong Simple 03
+discard.m4a  Retro Impact Punch 07
+burnt.m4a    Retro Impact Punch Hurt 01
+expired.m4a  Retro Alarmed 10
+order.m4a    Retro Ring 01
+over.m4a     Retro Success Melody 04 - electric piano 2

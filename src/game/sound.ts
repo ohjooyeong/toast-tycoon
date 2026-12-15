@@ -1,7 +1,11 @@
-// 효과음과 진동, 그리고 소리가 나가는 길. 효과음은 Kenney의 소리 묶음(CC0)에서 고른 파일이다 (public/sounds/kenney).
+// 효과음과 진동, 그리고 소리가 나가는 길. 효과음 묶음은 둘이고 소리 설정에서 고른다.
+// 가게는 Shapeforms Audio의 무료 묶음에서 고른 실제 녹음으로, 한 파일로 합쳐 둔 것을 받아서 자른다 (public/sounds/shop).
+// 기본은 Kenney의 소리 묶음(CC0, public/sounds/kenney), 레트로는 Kronbits의 200 Free SFX(CC0, public/sounds/retro)에서 고른 파일이다.
 // 규칙에서 일어난 일마다 짧은 소리를 낸다. 잘한 일은 밝게, 못한 일은 둔하게.
 
 import { DEFAULT_VOLUME, onGameEvents, useGame } from "./store";
+import { SHOP_SPRITE } from "./shopSprite";
+import type { SfxPackId } from "./tracks";
 
 const SOUNDS = ["place", "flip", "perfect", "good", "late", "top", "sauce", "serve", "bonus", "reject", "discard", "burnt", "expired", "order", "over"] as const;
 type SoundName = (typeof SOUNDS)[number];
@@ -10,8 +14,27 @@ let context: AudioContext | null = null;
 let master: GainNode | null = null;
 let sfxBus: GainNode | null = null;
 let musicBus: GainNode | null = null;
-const buffers = new Map<SoundName, AudioBuffer>();
-let loading = false;
+const buffers = new Map<string, AudioBuffer>();
+const loading = new Set<SfxPackId>();
+
+// 레트로 묶음은 파일마다 크기가 들쭉날쭉해서, 기본 묶음의 같은 소리와 비슷하게 들리도록 맞춘 값이다.
+const RETRO_GAIN: Record<SoundName, number> = {
+  place: 0.83,
+  flip: 1.2,
+  perfect: 0.64,
+  good: 0.88,
+  late: 0.22,
+  top: 0.49,
+  sauce: 1.28,
+  serve: 2.04,
+  bonus: 0.66,
+  reject: 0.47,
+  discard: 0.79,
+  burnt: 1.58,
+  expired: 0.63,
+  order: 0.52,
+  over: 3.59,
+};
 
 function audio(): AudioContext | null {
   if (typeof window === "undefined" || !("AudioContext" in window)) return null;
@@ -60,16 +83,65 @@ export function previewSound() {
   play("serve", 1);
 }
 
-/** 소리 파일을 미리 받아 풀어 둔다. 다 합쳐 90KB쯤이다. */
+/** 설정 화면에서 묶음을 바꿨을 때, 받는 대로 몇 가지를 이어서 들려준다. */
+export function previewPack() {
+  load();
+  const pack = useGame.getState().sfxPack;
+  const names: SoundName[] = ["place", "flip", "perfect", "top", "serve"];
+  let tries = 0;
+  const go = () => {
+    if (useGame.getState().sfxPack !== pack) return;
+    if (!names.every((name) => buffers.has(`${pack}/${name}`))) {
+      if (++tries < 30) setTimeout(go, 100);
+      return;
+    }
+    names.forEach((name, index) => play(name, 0.9, 1, index * 0.3));
+  };
+  go();
+}
+
+/** 합친 파일에서 소리 하나를 잘라 낸다. 압축하면 자리가 조금 밀릴 수 있어, 적힌 자리 앞뒤에서 소리가 시작되는 곳을 찾는다. */
+function cut(ctx: AudioContext, whole: AudioBuffer, start: number, length: number): AudioBuffer {
+  const rate = whole.sampleRate;
+  const data = whole.getChannelData(0);
+  const from = Math.max(0, Math.floor((start - 0.12) * rate));
+  const until = Math.min(data.length, Math.floor((start + 0.12) * rate));
+  let first = from;
+  while (first < until && Math.abs(data[first]) < 0.004) first++;
+  if (first === until) first = Math.floor(start * rate);
+  first = Math.max(0, first - 64);
+  const size = Math.max(1, Math.min(data.length - first, Math.ceil((length + 0.02) * rate)));
+  const piece = ctx.createBuffer(1, size, rate);
+  piece.getChannelData(0).set(data.subarray(first, first + size));
+  return piece;
+}
+
+/** 고른 묶음의 소리 파일을 미리 받아 풀어 둔다. 묶음 하나가 90~170KB쯤이다. */
 function load() {
   const ctx = audio();
-  if (!ctx || loading) return;
-  loading = true;
-  for (const name of SOUNDS) {
-    fetch(`/sounds/kenney/${name}.m4a`)
-      .then((response) => response.arrayBuffer())
+  const pack = useGame.getState().sfxPack;
+  if (!ctx || loading.has(pack)) return;
+  loading.add(pack);
+  if (pack === "shop") {
+    fetch("/sounds/shop/pack.m4a")
+      .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error("no sound"))))
       .then((data) => ctx.decodeAudioData(data))
-      .then((buffer) => buffers.set(name, buffer))
+      .then((whole) => {
+        for (const name of SOUNDS) {
+          const [start, length] = SHOP_SPRITE[name];
+          buffers.set(`shop/${name}`, cut(ctx, whole, start, length));
+        }
+      })
+      .catch(() => {
+        // 못 받으면 소리 없이 간다.
+      });
+    return;
+  }
+  for (const name of SOUNDS) {
+    fetch(`/sounds/${pack}/${name}.m4a`)
+      .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error("no sound"))))
+      .then((data) => ctx.decodeAudioData(data))
+      .then((buffer) => buffers.set(`${pack}/${name}`, buffer))
       .catch(() => {
         // 못 받은 소리는 내지 않는다. 게임은 그대로 된다.
       });
@@ -79,13 +151,14 @@ function load() {
 /** 소리 하나. at은 지금부터 몇 초 뒤, rate는 빠르기(높이)다. */
 function play(name: SoundName, volume = 1, rate = 1, at = 0) {
   const ctx = audio();
-  const buffer = buffers.get(name);
+  const pack = useGame.getState().sfxPack;
+  const buffer = buffers.get(`${pack}/${name}`);
   if (!ctx || !sfxBus || !buffer) return;
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   source.playbackRate.value = rate;
   const gain = ctx.createGain();
-  gain.gain.value = volume;
+  gain.gain.value = pack === "retro" ? volume * RETRO_GAIN[name] : volume;
   source.connect(gain).connect(sfxBus);
   source.start(ctx.currentTime + at);
 }

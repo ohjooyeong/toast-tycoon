@@ -1,0 +1,8 @@
+pack.m4a contains sound effects selected from "Shapeforms Audio Free Sound Effects" by Shapeforms Audio
+https://www.shapeforms.com
+
+Used under the Shapeforms Audio Free Sounds Sample Library License Agreement.
+The sounds were trimmed, level-adjusted and combined into a single file as part of this game.
+
+This file is NOT CC0 and is NOT covered by this repository's license.
+Do not extract, reuse or redistribute these sounds. Get them from Shapeforms Audio instead.

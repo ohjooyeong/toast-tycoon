@@ -79,7 +79,21 @@ export function InfoPanel({ onClose }: { onClose: () => void }) {
               )
             </li>
             <li>
-              배경음악: Doge의 Catchy Swing, CC0 (
+              레트로 효과음: Kronbits의 200 Free SFX, CC0 (
+              <a className={LINK} href="/sounds/retro/License.txt" target="_blank" rel="noreferrer">
+                출처
+              </a>
+              )
+            </li>
+            <li>
+              가게 효과음: Shapeforms Audio의 무료 묶음, 전용 라이선스 (
+              <a className={LINK} href="/sounds/shop/License.txt" target="_blank" rel="noreferrer">
+                안내
+              </a>
+              )
+            </li>
+            <li>
+              배경음악: OpenGameArt의 다섯 곡(Doge, TinyWorlds, OwlishMedia, Zane Little Music, Of Far Different Nature), 모두 CC0 (
               <a className={LINK} href="/sounds/music/License.txt" target="_blank" rel="noreferrer">
                 출처
               </a>

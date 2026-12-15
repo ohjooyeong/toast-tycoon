@@ -1,7 +1,22 @@
-loop.m4a
+All tracks are CC0 1.0 (http://creativecommons.org/publicdomain/zero/1.0/), from OpenGameArt.org.
+The originals (MP3 or WAV) were re-encoded to AAC (M4A) for this game. No other changes.
 
+catchy-swing.m4a
 "Catchy Swing" by Doge
 https://opengameart.org/content/catchy-swing
-License: CC0 1.0 (http://creativecommons.org/publicdomain/zero/1.0/)
 
-The original MP3 was re-encoded to AAC (M4A) for this game. No other changes.
+happy-adventure.m4a
+"Happy Adventure (Loop)" by TinyWorlds
+https://opengameart.org/content/happy-adventure-loop
+
+happy-clappy.m4a
+"Happy Clappy Loop" by OwlishMedia
+https://opengameart.org/content/happy-clappy-loop
+
+pixel-sprinter.m4a
+"Pixel Sprinter" by Zane Little Music
+https://opengameart.org/content/pixel-sprinter
+
+funky-house.m4a
+"Funky House" by Of Far Different Nature
+https://opengameart.org/content/funky-house

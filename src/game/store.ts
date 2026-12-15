@@ -10,6 +10,7 @@ import { requestRun, submitRun } from "./api";
 import { forgetPlayer, identity, retryRegistration } from "./profile";
 import { useReviewBook } from "./reviewBook";
 import { pickReview, starsOf } from "./reviews";
+import { DEFAULT_SFX_PACK, DEFAULT_TRACK, isSfxPack, isTrack, type SfxPackId, type TrackId } from "./tracks";
 
 export type Phase = "ready" | "playing" | "over";
 
@@ -104,6 +105,12 @@ type Store = {
   /** 배경음악 크기. 0(끔)부터 100까지 */
   musicVolume: number;
   setMusicVolume: (volume: number) => void;
+  /** 효과음 묶음 */
+  sfxPack: SfxPackId;
+  setSfxPack: (pack: SfxPackId) => void;
+  /** 배경음악으로 고른 곡 */
+  musicTrack: TrackId;
+  setMusicTrack: (track: TrackId) => void;
   /** 진동을 켤지 */
   vibrate: boolean;
   setVibrate: (on: boolean) => void;
@@ -194,6 +201,28 @@ function saveVolume(key: string, volume: number) {
     globalThis.localStorage?.setItem(key, String(volume));
   } catch {
     // 저장이 막힌 브라우저에서는 이번 방문 동안만 기억한다.
+  }
+}
+
+const TRACK_KEY = "toast.track";
+
+function loadTrack(): TrackId {
+  try {
+    const saved = globalThis.localStorage?.getItem(TRACK_KEY);
+    return isTrack(saved) ? saved : DEFAULT_TRACK;
+  } catch {
+    return DEFAULT_TRACK;
+  }
+}
+
+const SFX_PACK_KEY = "toast.sfxpack";
+
+function loadSfxPack(): SfxPackId {
+  try {
+    const saved = globalThis.localStorage?.getItem(SFX_PACK_KEY);
+    return isSfxPack(saved) ? saved : DEFAULT_SFX_PACK;
+  } catch {
+    return DEFAULT_SFX_PACK;
   }
 }
 
@@ -344,6 +373,24 @@ export const useGame = create<Store>((set, get) => ({
     const musicVolume = clampVolume(volume);
     saveVolume(MUSIC_KEY, musicVolume);
     set({ musicVolume });
+  },
+  sfxPack: loadSfxPack(),
+  setSfxPack: (sfxPack) => {
+    try {
+      globalThis.localStorage?.setItem(SFX_PACK_KEY, sfxPack);
+    } catch {
+      // 저장이 막힌 브라우저에서는 이번 방문 동안만 기억한다.
+    }
+    set({ sfxPack });
+  },
+  musicTrack: loadTrack(),
+  setMusicTrack: (musicTrack) => {
+    try {
+      globalThis.localStorage?.setItem(TRACK_KEY, musicTrack);
+    } catch {
+      // 저장이 막힌 브라우저에서는 이번 방문 동안만 기억한다.
+    }
+    set({ musicTrack });
   },
   vibrate: loadVibrate(),
   setVibrate: (on) => {
