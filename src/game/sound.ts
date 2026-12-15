@@ -36,7 +36,8 @@ function audio(): AudioContext | null {
 function applyVolumes() {
   const { sfxVolume, musicVolume } = useGame.getState();
   if (sfxBus) sfxBus.gain.value = (sfxVolume / DEFAULT_VOLUME.sfx) ** 2; // 처음 크기에서 1
-  if (musicBus) musicBus.gain.value = (musicVolume / 100) ** 2;
+  // 음악은 계속 깔리므로 효과음보다 작게 둔다. 처음 크기(50)에서 0.4다.
+  if (musicBus) musicBus.gain.value = (musicVolume / 100) ** 2 * 1.6;
 }
 
 /** 배경음악이 나갈 길. 소리를 낼 수 없는 곳에서는 null이다. */

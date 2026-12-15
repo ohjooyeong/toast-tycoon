@@ -1,0 +1,7 @@
+loop.m4a
+
+"Catchy Swing" by Doge
+https://opengameart.org/content/catchy-swing
+License: CC0 1.0 (http://creativecommons.org/publicdomain/zero/1.0/)
+
+The original MP3 was re-encoded to AAC (M4A) for this game. No other changes.

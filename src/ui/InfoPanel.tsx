@@ -79,6 +79,13 @@ export function InfoPanel({ onClose }: { onClose: () => void }) {
               )
             </li>
             <li>
+              배경음악: Doge의 Catchy Swing, CC0 (
+              <a className={LINK} href="/sounds/music/License.txt" target="_blank" rel="noreferrer">
+                출처
+              </a>
+              )
+            </li>
+            <li>
               손 모형: WebXR Input Profiles의 generic-hand, MIT, Copyright 2019 Amazon (
               <a className={LINK} href="/models/hands/LICENSE.md" target="_blank" rel="noreferrer">
                 라이선스

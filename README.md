@@ -208,5 +208,6 @@ pnpm build
 
 - 3D 모형 (식빵, 계란, 베이컨, 치즈, 소스 병, 뒤집개): [Kenney](https://www.kenney.nl) Food Kit, CC0. 표기 의무는 없지만 적어 둔다. 라이선스 전문은 `public/models/kenney/License.txt`.
 - 효과음 (`public/sounds/kenney`): [Kenney](https://www.kenney.nl)의 Interface Sounds, Impact Sounds, Music Jingles에서 고른 15개, CC0. M4A로 형식만 바꿨다. 라이선스 전문은 같은 폴더의 `License-*.txt`.
+- 배경음악 (`public/sounds/music/loop.m4a`): Doge의 [Catchy Swing](https://opengameart.org/content/catchy-swing), CC0. M4A로 형식만 바꿨다.
 - 손 모형 (`public/models/hands`): [WebXR Input Profiles](https://github.com/immersive-web/webxr-input-profiles)의 generic-hand, MIT (Copyright 2019 Amazon). 라이선스 전문은 `public/models/hands/LICENSE.md`.
 - 소매 모형 (`public/models/hand.glb`): 이 프로젝트를 위해 Blender에서 직접 만들었다.

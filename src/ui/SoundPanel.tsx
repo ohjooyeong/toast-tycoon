@@ -2,7 +2,6 @@
 
 // 소리 설정. 효과음과 배경음악의 크기를 따로 정하고, 진동을 켜고 끈다. 값은 이 기기에만 저장된다.
 
-import { MUSIC_READY } from "@/game/music";
 import { previewSound } from "@/game/sound";
 import { DEFAULT_VOLUME, useGame } from "@/game/store";
 import { BOARD, FOCUS } from "./menu";
@@ -63,7 +62,7 @@ export function SoundPanel({ onClose }: { onClose: () => void }) {
 
       <div className="mt-5">
         <Volume label="효과음" value={sfxVolume} fallback={DEFAULT_VOLUME.sfx} onChange={setSfxVolume} onSettle={previewSound} />
-        {MUSIC_READY && <Volume label="배경음악" value={musicVolume} fallback={DEFAULT_VOLUME.music} onChange={setMusicVolume} />}
+        <Volume label="배경음악" value={musicVolume} fallback={DEFAULT_VOLUME.music} onChange={setMusicVolume} />
 
         <div className="mt-5 flex items-center justify-between">
           <span className="font-sign text-2xl">진동</span>
@@ -77,7 +76,7 @@ export function SoundPanel({ onClose }: { onClose: () => void }) {
             {vibrate ? "끄기" : "켜기"}
           </button>
         </div>
-        <p className="mt-2 text-sm text-ink/70">{MUSIC_READY && "배경음악은 판이 도는 동안에만 나와요. "}진동은 되는 휴대폰에서만 울려요.</p>
+        <p className="mt-2 text-sm text-ink/70">배경음악은 판이 도는 동안에만 나와요. 진동은 되는 휴대폰에서만 울려요.</p>
       </div>
 
       <button type="button" onClick={onClose} className={`chunk mt-5 h-12 w-full rounded-xl bg-ink text-xl text-slip ${FOCUS}`}>
