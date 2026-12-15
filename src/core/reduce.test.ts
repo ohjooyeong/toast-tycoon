@@ -363,6 +363,11 @@ describe("뒤집기 판정", () => {
     // 두 번째부터는 그냥 거절된다.
     expect(press(early.state, 0, "spatula").events[0]).toMatchObject({ type: "rejected", reason: "not-ready" });
 
+    // 성급하게 누르면 연속 기록이 끊긴다. 거절된 누름은 끊지 않는다.
+    const streak = press({ ...state, combo: 7 }, 0, "spatula");
+    expect(streak.state.combo).toBe(0);
+    expect(press({ ...streak.state, combo: 3 }, 0, "spatula").state.combo).toBe(3);
+
     state = advanceTo(early.state, state.cells[0]!.sideStartedAt + COOK_TICKS[1].doneAt).state;
     expect(press(state, 0, "spatula").events).toEqual([{ type: "flipped", cell: 0, timing: "late" }]);
   });

@@ -165,9 +165,9 @@ export function act(state: GameState, cell: number, tool: Tool): StepResult {
     }
     const sinceDone = state.tick - toast.sideStartedAt - COOK_TICKS[toast.side].doneAt;
     if (cooked === "raw") {
-      // 첫 면이 익기 한참 전에 누르면 성급했던 것으로 남는다. 마구 두드려서 좋은 판정을 얻지 못하게 한다.
+      // 첫 면이 익기 한참 전에 누르면 성급했던 것으로 남고 연속 기록이 끊긴다. 마구 두드려서 좋은 판정을 얻지 못하게 한다.
       if (toast.side === 1 && !toast.rushed && -sinceDone > TIMING_TICKS.earlyGrace) {
-        return { state: withCell({ ...toast, rushed: true }), events: [{ type: "rushed", cell }] };
+        return { state: { ...withCell({ ...toast, rushed: true }), combo: 0 }, events: [{ type: "rushed", cell }] };
       }
       return reject("not-ready");
     }
