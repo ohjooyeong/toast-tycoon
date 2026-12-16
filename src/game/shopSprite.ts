@@ -1,4 +1,4 @@
-// 가게 효과음 묶음(public/sounds/shop/pack.m4a) 안에서 소리마다 시작하는 자리와 길이(초).
+// 효과음을 합친 파일(public/sounds/shop/pack.m4a) 안에서 소리마다 시작하는 자리와 길이(초).
 // 소리 사이에는 0.25초의 무음이 있다. 파일을 다시 만들면 이 표도 함께 바꾼다.
 
 export const SHOP_SPRITE = {

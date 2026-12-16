@@ -1,12 +1,10 @@
-// 효과음과 진동, 그리고 소리가 나가는 길. 효과음 묶음은 둘이고 소리 설정에서 고른다.
-// 가게는 Shapeforms Audio의 무료 묶음에서 고른 실제 녹음으로, 한 파일로 합쳐 둔 것을 받아서 자른다 (public/sounds/shop).
-// 경쾌는 Kenney의 소리 묶음(CC0, public/sounds/kenney), 레트로는 Kronbits의 200 Free SFX(CC0, public/sounds/retro)에서 고른 파일이다.
+// 효과음과 진동, 그리고 소리가 나가는 길.
+// 효과음은 Shapeforms Audio의 무료 묶음에서 고른 실제 녹음이다. 라이선스가 낱개 파일 배포를 막아서, 한 파일로 합쳐 둔 것을 받아서 자른다 (public/sounds/shop).
 // 규칙에서 일어난 일마다 짧은 소리를 낸다. 잘한 일은 밝게, 못한 일은 둔하게.
 
 import { onComboBreak } from "./combo";
 import { DEFAULT_VOLUME, onGameEvents, useGame } from "./store";
 import { SHOP_SPRITE } from "./shopSprite";
-import type { SfxPackId } from "./tracks";
 
 const SOUNDS = ["place", "flip", "perfect", "good", "late", "top", "sauce", "serve", "bonus", "reject", "discard", "burnt", "expired", "order", "over"] as const;
 type SoundName = (typeof SOUNDS)[number];
@@ -15,27 +13,8 @@ let context: AudioContext | null = null;
 let master: GainNode | null = null;
 let sfxBus: GainNode | null = null;
 let musicBus: GainNode | null = null;
-const buffers = new Map<string, AudioBuffer>();
-const loading = new Set<SfxPackId>();
-
-// 레트로 묶음은 파일마다 크기가 들쭉날쭉해서, 경쾌(Kenney) 묶음의 같은 소리와 비슷하게 들리도록 맞춘 값이다.
-const RETRO_GAIN: Record<SoundName, number> = {
-  place: 0.83,
-  flip: 1.2,
-  perfect: 0.64,
-  good: 0.88,
-  late: 0.22,
-  top: 0.49,
-  sauce: 1.28,
-  serve: 2.04,
-  bonus: 0.66,
-  reject: 0.47,
-  discard: 0.79,
-  burnt: 1.58,
-  expired: 0.63,
-  order: 0.52,
-  over: 3.59,
-};
+const buffers = new Map<SoundName | "note", AudioBuffer>();
+let loading = false;
 
 function audio(): AudioContext | null {
   if (typeof window === "undefined" || !("AudioContext" in window)) return null;
@@ -84,23 +63,6 @@ export function previewSound() {
   play("serve", 1);
 }
 
-/** 설정 화면에서 묶음을 바꿨을 때, 받는 대로 몇 가지를 이어서 들려준다. */
-export function previewPack() {
-  load();
-  const pack = useGame.getState().sfxPack;
-  const names: SoundName[] = ["place", "flip", "perfect", "top", "serve"];
-  let tries = 0;
-  const go = () => {
-    if (useGame.getState().sfxPack !== pack) return;
-    if (!names.every((name) => buffers.has(`${pack}/${name}`))) {
-      if (++tries < 30) setTimeout(go, 100);
-      return;
-    }
-    names.forEach((name, index) => play(name, 0.9, 1, index * 0.3));
-  };
-  go();
-}
-
 /** 합친 파일에서 소리 하나를 잘라 낸다. 압축하면 자리가 조금 밀릴 수 있어, 적힌 자리 앞뒤에서 소리가 시작되는 곳을 찾는다. */
 function cut(ctx: AudioContext, whole: AudioBuffer, start: number, length: number): AudioBuffer {
   const rate = whole.sampleRate;
@@ -117,22 +79,8 @@ function cut(ctx: AudioContext, whole: AudioBuffer, start: number, length: numbe
   return piece;
 }
 
-// 연속 음. 어느 묶음을 쓰든 내보낼 때마다 이 음이 한 계단씩 올라간다.
+// 연속 음(note). 내보낼 때마다 한 계단씩 올라간다. Kenney의 소리(CC0, public/sounds/kenney)다.
 // 동전 같은 실제 녹음은 빠르기를 올려도 음이 올라가는 느낌이 나지 않아서, 음정이 있는 소리를 따로 겹친다.
-const NOTE = "note";
-let noteLoading = false;
-
-function loadNote(ctx: AudioContext) {
-  if (noteLoading) return;
-  noteLoading = true;
-  fetch("/sounds/kenney/serve.m4a")
-    .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error("no sound"))))
-    .then((data) => ctx.decodeAudioData(data))
-    .then((buffer) => buffers.set(NOTE, buffer))
-    .catch(() => {
-      noteLoading = false;
-    });
-}
 
 // 도레미파솔라시도를 따라 한 옥타브 반까지 오른다 (반음 수).
 const SCALE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19];
@@ -140,51 +88,38 @@ const noteFor = (combo: number) => SCALE[Math.min(Math.max(combo, 1), SCALE.leng
 
 function playNote(steps: number, volume: number, at = 0) {
   const ctx = audio();
-  const buffer = buffers.get(NOTE);
+  const buffer = buffers.get("note");
   if (ctx && buffer) playBuffer(ctx, buffer, volume, semitone(1, steps), at);
 }
 
-/** 고른 묶음의 소리 파일을 미리 받아 풀어 둔다. 묶음 하나가 90~170KB쯤이다. */
+/** 소리 파일을 미리 받아 풀어 둔다. 다 합쳐 90KB쯤이다. */
 function load() {
   const ctx = audio();
-  const pack = useGame.getState().sfxPack;
-  if (!ctx) return;
-  loadNote(ctx);
-  if (loading.has(pack)) return;
-  loading.add(pack);
-  if (pack === "shop") {
-    fetch("/sounds/shop/pack.m4a")
+  if (!ctx || loading) return;
+  loading = true;
+  const get = (file: string) =>
+    fetch(file)
       .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error("no sound"))))
-      .then((data) => ctx.decodeAudioData(data))
-      .then((whole) => {
-        for (const name of SOUNDS) {
-          const [start, length] = SHOP_SPRITE[name];
-          buffers.set(`shop/${name}`, cut(ctx, whole, start, length));
-        }
-      })
-      .catch(() => {
-        // 못 받으면 소리 없이 간다.
-      });
-    return;
-  }
-  for (const name of SOUNDS) {
-    fetch(`/sounds/${pack}/${name}.m4a`)
-      .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error("no sound"))))
-      .then((data) => ctx.decodeAudioData(data))
-      .then((buffer) => buffers.set(`${pack}/${name}`, buffer))
-      .catch(() => {
-        // 못 받은 소리는 내지 않는다. 게임은 그대로 된다.
-      });
-  }
+      .then((data) => ctx.decodeAudioData(data));
+  // 못 받은 소리는 내지 않는다. 게임은 그대로 된다.
+  get("/sounds/shop/pack.m4a")
+    .then((whole) => {
+      for (const name of SOUNDS) {
+        const [start, length] = SHOP_SPRITE[name];
+        buffers.set(name, cut(ctx, whole, start, length));
+      }
+    })
+    .catch(() => undefined);
+  get("/sounds/kenney/serve.m4a")
+    .then((buffer) => buffers.set("note", buffer))
+    .catch(() => undefined);
 }
 
 /** 소리 하나. at은 지금부터 몇 초 뒤, rate는 빠르기(높이)다. */
 function play(name: SoundName, volume = 1, rate = 1, at = 0) {
   const ctx = audio();
-  const pack = useGame.getState().sfxPack;
-  const buffer = buffers.get(`${pack}/${name}`);
-  if (!ctx || !buffer) return;
-  playBuffer(ctx, buffer, pack === "retro" ? volume * RETRO_GAIN[name] : volume, rate, at);
+  const buffer = buffers.get(name);
+  if (ctx && buffer) playBuffer(ctx, buffer, volume, rate, at);
 }
 
 function playBuffer(ctx: AudioContext, buffer: AudioBuffer, volume: number, rate: number, at: number) {
@@ -245,7 +180,7 @@ export function attachSound(): () => void {
           break;
         case "served":
           // 연속으로 내보낼수록 겹친 음이 한 계단씩 올라가고, 5연속마다 화음으로 펼쳐진다.
-          if (useGame.getState().sfxPack !== "kenney") play("serve", 0.9);
+          play("serve", 0.9);
           playNote(noteFor(event.combo), 0.7);
           if (event.bonus > 0) {
             play("bonus", 1, 1, 0.12);

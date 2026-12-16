@@ -207,9 +207,8 @@ pnpm build
 ## 출처
 
 - 3D 모형 (식빵, 계란, 베이컨, 치즈, 소스 병, 뒤집개): [Kenney](https://www.kenney.nl) Food Kit, CC0. 표기 의무는 없지만 적어 둔다. 라이선스 전문은 `public/models/kenney/License.txt`.
-- 효과음 (`public/sounds/kenney`): [Kenney](https://www.kenney.nl)의 Interface Sounds, Impact Sounds, Music Jingles에서 고른 15개, CC0. M4A로 형식만 바꿨다. 라이선스 전문은 같은 폴더의 `License-*.txt`.
-- 레트로 효과음 (`public/sounds/retro`): Kronbits의 [200 Free SFX](https://kronbits.itch.io/freesfx)에서 고른 15개, CC0. M4A로 형식만 바꿨다. 소리 설정에서 바꿔 쓸 수 있다.
-- 가게 효과음 (`public/sounds/shop/pack.m4a`): Shapeforms Audio의 무료 묶음에서 고른 15개. CC0가 아니고 전용 라이선스다. 게임에 쓰는 것은 되지만 낱개 파일로 다시 배포하면 안 되므로, 다듬어 한 파일로 합쳐 넣었다. 이 파일은 저장소 라이선스에 포함되지 않으며 꺼내 쓰면 안 된다.
-- 배경음악 (`public/sounds/music`): OpenGameArt의 CC0 곡 다섯 개. [Catchy Swing](https://opengameart.org/content/catchy-swing)(Doge), [Happy Adventure](https://opengameart.org/content/happy-adventure-loop)(TinyWorlds), [Happy Clappy Loop](https://opengameart.org/content/happy-clappy-loop)(OwlishMedia), [Pixel Sprinter](https://opengameart.org/content/pixel-sprinter)(Zane Little Music), [Funky House](https://opengameart.org/content/funky-house)(Of Far Different Nature). M4A로 형식만 바꿨다.
+- 콤보 음 (`public/sounds/kenney/serve.m4a`): [Kenney](https://www.kenney.nl)의 효과음 묶음에서 고른 것, CC0. M4A로 형식만 바꿨다. 라이선스 전문은 같은 폴더의 `License-*.txt`.
+- 효과음 (`public/sounds/shop/pack.m4a`): Shapeforms Audio의 무료 묶음에서 고른 15개. CC0가 아니고 전용 라이선스다. 게임에 쓰는 것은 되지만 낱개 파일로 다시 배포하면 안 되므로, 다듬어 한 파일로 합쳐 넣었다. 이 파일은 저장소 라이선스에 포함되지 않으며 꺼내 쓰면 안 된다.
+- 배경음악 (`public/sounds/music/catchy-swing.m4a`): Doge의 [Catchy Swing](https://opengameart.org/content/catchy-swing), CC0. M4A로 형식만 바꿨다.
 - 손 모형 (`public/models/hands`): [WebXR Input Profiles](https://github.com/immersive-web/webxr-input-profiles)의 generic-hand, MIT (Copyright 2019 Amazon). 라이선스 전문은 `public/models/hands/LICENSE.md`.
 - 소매 모형 (`public/models/hand.glb`): 이 프로젝트를 위해 Blender에서 직접 만들었다.
