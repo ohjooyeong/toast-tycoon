@@ -1,8 +1,9 @@
 // 효과음과 진동, 그리고 소리가 나가는 길. 효과음 묶음은 둘이고 소리 설정에서 고른다.
 // 가게는 Shapeforms Audio의 무료 묶음에서 고른 실제 녹음으로, 한 파일로 합쳐 둔 것을 받아서 자른다 (public/sounds/shop).
-// 기본은 Kenney의 소리 묶음(CC0, public/sounds/kenney), 레트로는 Kronbits의 200 Free SFX(CC0, public/sounds/retro)에서 고른 파일이다.
+// 경쾌는 Kenney의 소리 묶음(CC0, public/sounds/kenney), 레트로는 Kronbits의 200 Free SFX(CC0, public/sounds/retro)에서 고른 파일이다.
 // 규칙에서 일어난 일마다 짧은 소리를 낸다. 잘한 일은 밝게, 못한 일은 둔하게.
 
+import { onComboBreak } from "./combo";
 import { DEFAULT_VOLUME, onGameEvents, useGame } from "./store";
 import { SHOP_SPRITE } from "./shopSprite";
 import type { SfxPackId } from "./tracks";
@@ -17,7 +18,7 @@ let musicBus: GainNode | null = null;
 const buffers = new Map<string, AudioBuffer>();
 const loading = new Set<SfxPackId>();
 
-// 레트로 묶음은 파일마다 크기가 들쭉날쭉해서, 기본 묶음의 같은 소리와 비슷하게 들리도록 맞춘 값이다.
+// 레트로 묶음은 파일마다 크기가 들쭉날쭉해서, 경쾌(Kenney) 묶음의 같은 소리와 비슷하게 들리도록 맞춘 값이다.
 const RETRO_GAIN: Record<SoundName, number> = {
   place: 0.83,
   flip: 1.2,
@@ -116,11 +117,40 @@ function cut(ctx: AudioContext, whole: AudioBuffer, start: number, length: numbe
   return piece;
 }
 
+// 연속 음. 어느 묶음을 쓰든 내보낼 때마다 이 음이 한 계단씩 올라간다.
+// 동전 같은 실제 녹음은 빠르기를 올려도 음이 올라가는 느낌이 나지 않아서, 음정이 있는 소리를 따로 겹친다.
+const NOTE = "note";
+let noteLoading = false;
+
+function loadNote(ctx: AudioContext) {
+  if (noteLoading) return;
+  noteLoading = true;
+  fetch("/sounds/kenney/serve.m4a")
+    .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error("no sound"))))
+    .then((data) => ctx.decodeAudioData(data))
+    .then((buffer) => buffers.set(NOTE, buffer))
+    .catch(() => {
+      noteLoading = false;
+    });
+}
+
+// 도레미파솔라시도를 따라 한 옥타브 반까지 오른다 (반음 수).
+const SCALE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19];
+const noteFor = (combo: number) => SCALE[Math.min(Math.max(combo, 1), SCALE.length) - 1];
+
+function playNote(steps: number, volume: number, at = 0) {
+  const ctx = audio();
+  const buffer = buffers.get(NOTE);
+  if (ctx && buffer) playBuffer(ctx, buffer, volume, semitone(1, steps), at);
+}
+
 /** 고른 묶음의 소리 파일을 미리 받아 풀어 둔다. 묶음 하나가 90~170KB쯤이다. */
 function load() {
   const ctx = audio();
   const pack = useGame.getState().sfxPack;
-  if (!ctx || loading.has(pack)) return;
+  if (!ctx) return;
+  loadNote(ctx);
+  if (loading.has(pack)) return;
   loading.add(pack);
   if (pack === "shop") {
     fetch("/sounds/shop/pack.m4a")
@@ -153,12 +183,17 @@ function play(name: SoundName, volume = 1, rate = 1, at = 0) {
   const ctx = audio();
   const pack = useGame.getState().sfxPack;
   const buffer = buffers.get(`${pack}/${name}`);
-  if (!ctx || !sfxBus || !buffer) return;
+  if (!ctx || !buffer) return;
+  playBuffer(ctx, buffer, pack === "retro" ? volume * RETRO_GAIN[name] : volume, rate, at);
+}
+
+function playBuffer(ctx: AudioContext, buffer: AudioBuffer, volume: number, rate: number, at: number) {
+  if (!sfxBus) return;
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   source.playbackRate.value = rate;
   const gain = ctx.createGain();
-  gain.gain.value = pack === "retro" ? volume * RETRO_GAIN[name] : volume;
+  gain.gain.value = volume;
   source.connect(gain).connect(sfxBus);
   source.start(ctx.currentTime + at);
 }
@@ -178,7 +213,13 @@ const semitone = (base: number, steps: number) => base * 2 ** (steps / 12);
 export function attachSound(): () => void {
   // 첫 소리부터 나도록 화면이 뜰 때 받아 둔다.
   if (useGame.getState().sfxVolume > 0) load();
-  return onGameEvents((events) => {
+  // 쌓인 기록이 끊기면 두 음이 내려앉는다.
+  const offBreak = onComboBreak(() => {
+    if (useGame.getState().sfxVolume <= 0) return;
+    playNote(-5, 0.6, 0.08);
+    playNote(-10, 0.7, 0.24);
+  });
+  const offEvents = onGameEvents((events) => {
     // 효과음을 꺼도 진동은 따로 울린다. 크기가 0이면 소리는 나가는 길에서 사라진다.
     if (useGame.getState().sfxVolume > 0) load();
     let ordered = false;
@@ -203,9 +244,14 @@ export function attachSound(): () => void {
           play("sauce", 0.7);
           break;
         case "served":
-          // 연속으로 내보낼수록 반음씩 올라간다.
-          play("serve", 1, semitone(1, Math.min(event.combo - 1, 12)));
-          if (event.bonus > 0) play("bonus", 1, 1, 0.12);
+          // 연속으로 내보낼수록 겹친 음이 한 계단씩 올라가고, 5연속마다 화음으로 펼쳐진다.
+          if (useGame.getState().sfxPack !== "kenney") play("serve", 0.9);
+          playNote(noteFor(event.combo), 0.7);
+          if (event.bonus > 0) {
+            play("bonus", 1, 1, 0.12);
+            playNote(noteFor(event.combo) + 4, 0.6, 0.1);
+            playNote(noteFor(event.combo) + 7, 0.7, 0.2);
+          }
           buzz(event.bonus > 0 ? [20, 30, 40] : 18);
           break;
         case "rushed":
@@ -235,4 +281,8 @@ export function attachSound(): () => void {
     // 주문이 한꺼번에 여러 건 들어와도 종은 한 번만 친다.
     if (ordered) play("order", 0.5);
   });
+  return () => {
+    offBreak();
+    offEvents();
+  };
 }

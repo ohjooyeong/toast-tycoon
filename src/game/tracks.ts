@@ -17,12 +17,12 @@ export const isTrack = (value: unknown): value is TrackId => TRACKS.some((track)
 
 export const trackFile = (id: TrackId) => `/sounds/music/${id}.m4a`;
 
-// 효과음 묶음. 같은 사건에 다른 소리를 낸다. 파일은 public/sounds/<id>/<소리 이름>.m4a 다.
+// 효과음 묶음. 같은 사건에 다른 소리를 낸다. 맨 앞의 묶음이 처음 설정이다. 파일은 public/sounds/<id>/<소리 이름>.m4a 다.
 // 가게 묶음만은 라이선스가 낱개 파일 배포를 막아서 한 파일(pack.m4a)로 합쳐 두고 받아서 자른다.
 export const SFX_PACKS = [
-  { id: "kenney", name: "기본" },
-  { id: "retro", name: "레트로" },
   { id: "shop", name: "가게" },
+  { id: "kenney", name: "경쾌" },
+  { id: "retro", name: "레트로" },
 ] as const;
 
 export type SfxPackId = (typeof SFX_PACKS)[number]["id"];

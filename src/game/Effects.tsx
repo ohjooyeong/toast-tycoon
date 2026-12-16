@@ -47,8 +47,8 @@ export function Effects() {
           added.push({ id: (nextId += 1), text, color, x: Math.max(-1.05, Math.min(1.05, x)), z, size });
         };
         for (const event of events) {
-          // 연속으로 내보낼수록 점수 글씨가 계속 커진다.
-          if (event.type === "served") add(event.cell, `+${event.gained}`, event.combo >= 10 ? "#ff7a45" : event.combo >= 5 ? "#ff9d3a" : GOLD, 1.5 + Math.min(event.combo, 30) * 0.045);
+          // 연속으로 내보낼수록 점수 글씨가 달아오르고 조금 커진다. 옆 칸을 덮을 만큼 키우지는 않는다.
+          if (event.type === "served") add(event.cell, `+${event.gained}`, event.combo >= 10 ? "#ff7a45" : event.combo >= 5 ? "#ff9d3a" : GOLD, 1.3 + Math.min(event.combo, 15) * 0.015);
           else if (event.type === "flipped")
             add(event.cell, TIMING_LABEL[event.timing], event.timing === "perfect" ? GREEN : event.timing === "good" ? "#fde68a" : GREY, event.timing === "perfect" ? 1.6 : event.timing === "good" ? 1.15 : 0.9);
           else if (event.type === "rushed") add(event.cell, "너무 일러요", RED, 0.85);

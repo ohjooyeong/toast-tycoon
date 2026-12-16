@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { RUN_SECONDS, RUN_TICKS, SCORE, TICKS_PER_SECOND, menuById } from "@/core/rules";
 import type { GameState, Order } from "@/core/types";
+import { heatOf, onComboBreak } from "@/game/combo";
 import { nextHint } from "@/game/guide";
 import { REJECT_MESSAGE, TOOL_LABEL } from "@/game/labels";
 import { onGameEvents, useGame } from "@/game/store";
@@ -58,37 +59,75 @@ export function ScoreBoard() {
 }
 
 /**
- * 연속 기록. 눈이 가 있는 철판 바로 위, 조리대 뒤 모서리(top)에 걸쳐 크게 띄운다. 손님 얼굴은 가리지 않는다.
- * 연속 기록이 오를수록 글씨가 계속 커지고 주황에서 빨강으로 달아오른다.
+ * 연속 기록. 조리대 뒤 모서리(top) 바로 위에 한 줄로 얹는다. 철판도 손님 얼굴도 가리지 않는다.
+ * 오를수록 주황에서 빨강으로 달아오르고, 다섯 칸은 다음 연속 보너스까지 남은 주문이다.
+ * 보너스와 끊김도 다른 자리를 덮지 않고 이 줄에서 잠깐 바뀌어 보인다.
  */
 export function ComboBadge({ top }: { top: number }) {
   const combo = useGame((s) => (s.phase === "playing" ? s.game.combo : 0));
+  const [flash, setFlash] = useState<{ id: number; text: string; tone: "bonus" | "lost" } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (combo > 0) bump(ref.current, 1.4);
+    if (combo > 0) bump(ref.current, 1.35);
   }, [combo]);
+  useEffect(() => {
+    let id = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const show = (text: string, tone: "bonus" | "lost") => {
+      setFlash({ id: (id += 1), text, tone });
+      clearTimeout(timer);
+      timer = setTimeout(() => setFlash(null), 1000);
+    };
+    const offBreak = onComboBreak((length) => show(`${length}연속 끊김`, "lost"));
+    const offEvents = onGameEvents((events) => {
+      for (const event of events) if (event.type === "served" && event.bonus > 0) show(`${event.combo}연속 보너스 +${event.bonus}`, "bonus");
+    });
+    return () => {
+      offBreak();
+      offEvents();
+      clearTimeout(timer);
+    };
+  }, []);
 
-  if (combo === 0) return null;
+  const letters = "font-sign leading-none whitespace-nowrap tabular-nums [-webkit-text-stroke:5px_#1f2a44] [paint-order:stroke_fill]";
   const maxSteps = Math.round((SCORE.maxMultiplier - 1) / SCORE.comboStep);
   const multiplier = 1 + Math.min(combo, maxSteps) * SCORE.comboStep;
-  const color = combo >= 15 ? "#ff5a3c" : combo >= 10 ? "#ff7a45" : combo >= 5 ? "#ff9d3a" : "#f2b01e";
+  const color = ["#f2b01e", "#ff9d3a", "#ff7a45", "#ff5a3c"][heatOf(combo)];
+  const filled = ((combo - 1) % SCORE.streakEvery) + 1;
+  // 끊긴 뒤 바로 새 기록이 시작되면 새 기록을 보여 준다.
+  const shown = flash && (flash.tone === "bonus" ? combo > 0 : combo === 0) ? flash : null;
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 flex -translate-y-[45%] justify-center" style={{ top }}>
-      <div
-        className="transition-transform duration-200"
-        style={{ transform: `scale(${1 + Math.min(combo, 30) * 0.04})`, transformOrigin: "50% 45%" }}
-      >
-        <div
-          ref={ref}
-          className="font-sign text-3xl leading-none tabular-nums [-webkit-text-stroke:6px_#1f2a44] [paint-order:stroke_fill]"
-          style={{ color, textShadow: "0 3px 0 #1f2a44" }}
-        >
-          {combo}연속 <span className="text-xl text-slip">×{multiplier.toFixed(1)}</span>
+    <div className="pointer-events-none absolute inset-x-0 flex h-8 -translate-y-full items-center justify-center" style={{ top }}>
+      <span className="sr-only" aria-live="polite">
+        {shown?.text}
+      </span>
+      {shown ? (
+        <div key={shown.id} aria-hidden className={`text-3xl ${letters} ${shown.tone === "bonus" ? "streak-slam text-mustard" : "combo-lost text-[#c9ced8]"}`}>
+          {shown.text}
         </div>
-      </div>
+      ) : combo > 0 ? (
+        <div ref={ref} className="flex items-center gap-2">
+          <div className={`flex items-baseline gap-1 ${letters}`} style={{ color }}>
+            <span className="text-4xl">{combo}</span>
+            <span className="text-xl">연속</span>
+            <span className="ml-0.5 text-xl text-slip">×{multiplier.toFixed(1)}</span>
+          </div>
+          <div className="flex gap-0.5 rounded-full bg-ink p-1" aria-hidden>
+            {Array.from({ length: SCORE.streakEvery }, (_, index) => (
+              <span key={index} className="h-2 w-3.5 rounded-full" style={{ background: index < filled ? color : "#5b6580" }} />
+            ))}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
+}
+
+/** 연속 기록이 길어지면 철판 둘레가 달아오른다. 5연속부터 세 단계 */
+export function ComboHeat() {
+  const heat = useGame((s) => (s.phase === "playing" ? heatOf(s.game.combo) : 0));
+  return <div aria-hidden data-heat={heat} className="combo-heat pointer-events-none absolute inset-0" />;
 }
 
 /** 숫자를 잠깐 키웠다 되돌린다. 움직임 줄이기를 켠 사람에게는 하지 않는다. */
@@ -255,8 +294,8 @@ export function Notice({ top }: { top: number }) {
       for (const event of events) {
         if (event.type === "ordered") menuOf.set(event.order.id, menuById(event.order.menuId).name);
         // 점수와 뒤집기 판정은 그 칸 위에 뜬다 (game/Effects). 여기서는 판 전체의 소식을 알린다.
-        else if (event.type === "served" && event.bonus > 0) show(`${event.combo}연속! 보너스 +${event.bonus}`, "good");
-        else if (event.type === "served") show(`${menuOf.get(event.orderId) ?? "주문"} 나갔어요!`, "good");
+        // 이어지는 중에는 연속 기록(ComboBadge)과 도장이 알려 주므로, 첫 주문에서만 말로 알린다.
+        else if (event.type === "served" && event.combo === 1) show(`${menuOf.get(event.orderId) ?? "주문"} 나갔어요!`, "good");
         // 소스는 마무리다. 맞는 주문이 없는데 발랐으면 처음 몇 번은 왜 안 나가는지 알려 준다.
         else if (event.type === "sauced" && sauceNotes < SAUCE_NOTES && isMismatch(state, event.cell)) {
           sauceNotes += 1;

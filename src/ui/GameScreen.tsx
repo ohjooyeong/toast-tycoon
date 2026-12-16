@@ -10,7 +10,7 @@ import { attachMusic } from "@/game/music";
 import { attachSound } from "@/game/sound";
 import { onGameEvents, useGame } from "@/game/store";
 import { Customers } from "./Customers";
-import { ComboBadge, GuideBar, Notice, Orders, ScoreBoard } from "./Hud";
+import { ComboBadge, ComboHeat, GuideBar, Notice, Orders, ScoreBoard } from "./Hud";
 import { Lobby } from "./Lobby";
 import { Countdown, PlayMenu } from "./PlayMenu";
 import { ResultScreen } from "./ResultScreen";
@@ -70,6 +70,7 @@ export default function GameScreen() {
       <div ref={stage} className="street relative mt-2 min-h-0 flex-1 overflow-hidden border-y-3 border-ink">
         <Customers height={counterY} />
         <Scene onCounter={setCounterY} />
+        <ComboHeat />
         <ComboBadge top={counterY} />
         <Notice top={counterY} />
         <GuideBar />

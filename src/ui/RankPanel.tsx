@@ -22,6 +22,9 @@ const SCOPES: readonly { scope: RankScope; label: string }[] = [
 const PODIUM_HEIGHT = ["h-32", "h-28", "h-24"];
 const PODIUM_COLOR = ["bg-mustard", "bg-[#d5dbe6]", "bg-[#e3ab7c]"];
 
+/** 시상대 점수의 글자 크기. 동네 합계는 100만을 넘을 수 있어, 길면 단 안에 들어오게 줄인다. */
+const scoreSize = (score: number, place: number) => (score >= 1_000_000 ? "text-[min(1.0625rem,4.2vw)]" : place === 0 ? "text-[min(1.375rem,5.4vw)]" : "text-[min(1.25rem,5.2vw)]");
+
 const won = (value: number) => value.toLocaleString("ko-KR");
 
 export function RankPanel({ initialDifficulty, onClose, onPickDistrict }: { initialDifficulty: Difficulty; onClose: () => void; onPickDistrict: () => void }) {
@@ -53,13 +56,13 @@ export function RankPanel({ initialDifficulty, onClose, onPickDistrict }: { init
   const podium = rows.filter((row) => row.rank <= 3).slice(0, 3);
   const rest = rows.filter((row) => !podium.includes(row));
   const name = (row: RankRow) => row.nickname ?? districtLabel(row.districtCode);
-  const sub = (row: RankRow) => (scope === "district" ? `${won(row.detail)}명` : scope === "national" ? districtLabel(row.districtCode) : `매출 ${won(row.detail)}`);
+  const sub = (row: RankRow) => (scope === "district" ? `${won(row.detail)}명 합계` : scope === "national" ? districtLabel(row.districtCode) : `매출 ${won(row.detail)}`);
 
   return (
     <div className={`p-4 text-left ${BOARD}`}>
       <h2 className="text-center font-sign text-3xl">이번 주 랭킹</h2>
       <p className="mt-0.5 text-center text-sm text-ink/70">
-        {scope === "district" ? "동네 사람들의 매출을 모두 더한 순위" : scope === "local" && district ? `${districtLabel(district)} 안에서 최고 점수 순위` : "한 판 최고 점수 순위"}
+        {scope === "district" ? "동네 사람들이 한 모든 판의 점수 합계" : scope === "local" && district ? `${districtLabel(district)} 안에서 최고 점수 순위` : "한 판 최고 점수 순위"}
       </p>
 
       <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="랭킹 종류">
@@ -114,7 +117,7 @@ export function RankPanel({ initialDifficulty, onClose, onPickDistrict }: { init
                         {row.rank}
                         <span className="ml-0.5 text-xl">등</span>
                       </span>
-                      <span className={`mt-1.5 font-sign leading-none tabular-nums ${place === 0 ? "text-[min(1.375rem,5.4vw)]" : "text-[min(1.25rem,5.2vw)]"}`}>{won(row.score)}</span>
+                      <span className={`mt-1.5 font-sign leading-none tabular-nums ${scoreSize(row.score, place)}`}>{won(row.score)}</span>
                     </div>
                   </li>
                 );
