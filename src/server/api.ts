@@ -26,12 +26,12 @@ export function hashToken(token: string): string {
 }
 
 /**
- * 한 곳(같은 IP)에서 보낼 수 있는 횟수. 같은 와이파이를 쓰는 여러 사람이 걸리지 않을 만큼은 넉넉하게 둔다.
- * 한 사람이 쉬지 않고 해도 10분에 10판이다.
+ * 한 곳(같은 IP)에서 보낼 수 있는 횟수. 휴대폰 데이터는 여러 사람이 IP 하나를 나눠 쓰므로,
+ * 커뮤니티에서 한꺼번에 들어와도 걸리지 않게 넉넉하게 둔다. 한 사람이 쉬지 않고 해도 10분에 10판이다.
  */
 export const RATE = {
-  runs: { windowSeconds: 600, limit: 60 },
-  players: { windowSeconds: 3600, limit: 20 },
+  runs: { windowSeconds: 600, limit: 1000 },
+  players: { windowSeconds: 3600, limit: 300 },
 } as const;
 
 /**
